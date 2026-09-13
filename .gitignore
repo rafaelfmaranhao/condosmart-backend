@@ -1,0 +1,63 @@
+# ==========================================
+# Variáveis de Ambiente e Segredos
+# ==========================================
+# Ignora arquivos com senhas e chaves de API reais
+.env
+.env.*
+# Garante que o template de exemplo seja versionado
+!.env.example
+
+# ==========================================
+# Ambientes Virtuais (Virtual Environments)
+# ==========================================
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ==========================================
+# Bytecode e Caches do Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ==========================================
+# Bancos de Dados Locais e Temporários
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
+
+# ==========================================
+# Logs e Arquivos Temporários
+# ==========================================
+*.log
+*.tmp
+
+# ==========================================
+# Testes e Cobertura de Código
+# ==========================================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ==========================================
+# Configurações de Editores / IDEs
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Arquivos de Sistema Operacional
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
