@@ -17,6 +17,6 @@ def create_app(config_name="development"):
     from app.routes.condominio_routes import condominio_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
-    app.register_blueprint(condominio_bp, url_prefix="/condominios")
+    app.register_blueprint(condominio_bp, url_prefix="/condominio")
 
     return app

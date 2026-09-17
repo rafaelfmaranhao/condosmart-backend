@@ -7,8 +7,8 @@ from app.extensions import db
 
 auth_bp = Blueprint("auth", __name__)
 
-@auth_bp.route("/register", methods=["POST"])
-def register():
+@auth_bp.route("/cadastrar", methods=["POST"])
+def cadastrar():
     data = request.get_json() or {}
     for campo in ["nome", "email", "senha"]:
         if not data.get(campo):
@@ -47,9 +47,9 @@ def login():
     except ValueError as e:
         return jsonify({"erro": str(e)}), 401
 
-@auth_bp.route("/me", methods=["GET"])
+@auth_bp.route("/perfil", methods=["GET"])
 @jwt_required()
-def me():
+def perfil():
     identidade_jwt = get_jwt_identity()
     usuario_uuid = uuid.UUID(identidade_jwt)
     
