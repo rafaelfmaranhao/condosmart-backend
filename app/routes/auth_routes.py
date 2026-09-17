@@ -15,7 +15,7 @@ def register():
             return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
 
     try:
-        usuario = AuthService.registrar_usuario(
+        usuario = AuthService.registrar(
             nome=data["nome"],
             email=data["email"],
             senha=data["senha"],

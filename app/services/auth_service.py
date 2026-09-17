@@ -5,7 +5,7 @@ from app.extensions import db
 
 class AuthService:
     @staticmethod
-    def registrar_usuario(nome: str, email: str, senha: str, telefone: str = None) -> Usuario:
+    def registrar(nome: str, email: str, senha: str, telefone: str = None) -> Usuario:
         stmt = db.select(Usuario).where(Usuario.email == email)
         if db.session.scalar(stmt):
             raise ValueError("Email já cadastrado.")
