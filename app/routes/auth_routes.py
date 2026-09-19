@@ -25,6 +25,7 @@ def cadastrar():
             "mensagem": "Usuário criado com sucesso.",
             "usuario_id": str(usuario.id)
         }), 201
+        
     except ValueError as e:
         return jsonify({"erro": str(e)}), 409
 
@@ -35,15 +36,17 @@ def login():
         return jsonify({"erro": "Email e senha são obrigatórios."}), 400
 
     try:
-        token, usuario = AuthService.autenticar(data["email"], data["senha"])
+        access_token, refresh_token, usuario = AuthService.autenticar(data["email"], data["senha"])
         return jsonify({
-            "access_token": token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "usuario": {
                 "id": str(usuario.id),
                 "nome": usuario.nome,
                 "email": usuario.email
             }
         }), 200
+
     except ValueError as e:
         return jsonify({"erro": str(e)}), 401
 

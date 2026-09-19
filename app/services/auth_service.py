@@ -28,5 +28,7 @@ class AuthService:
         if not usuario or not check_password_hash(usuario.senha_hash, senha):
             raise ValueError("Credenciais inválidas.")
 
-        token = create_access_token(identity=str(usuario.id))
-        return token, usuario
+        access_token = create_access_token(identity=str(usuario.id))
+        refresh_token = create_refresh_token(identity=str(usuario.id))
+
+        return access_token, refresh_token, usuario
