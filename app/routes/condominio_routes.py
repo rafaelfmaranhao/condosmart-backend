@@ -1,5 +1,6 @@
+import uuid
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.services.condominio_service import CondominioService
 
 condominio_bp = Blueprint("condominios", __name__)
@@ -7,7 +8,10 @@ condominio_bp = Blueprint("condominios", __name__)
 @condominio_bp.route("/listar", methods=["GET"])
 @jwt_required()
 def listar():
-    condominios = CondominioService.listar()
+    identidade_jwt = get_jwt_identity()
+    usuario_id = uuid.UUID(identidade_jwt)
+
+    condominios = CondominioService.listar(usuario_id)
     return jsonify([{
         "id": str(c.id),
         "nome": c.nome,
@@ -22,13 +26,22 @@ def cadastrar():
     if not data.get("nome") or not data.get("endereco"):
         return jsonify({"erro": "Nome e endereço são obrigatórios."}), 400
 
-    condominio = CondominioService.cadastrar(
-        nome=data["nome"],
-        endereco=data["endereco"],
-        cnpj=data.get("cnpj")
-    )
-    return jsonify({
-        "id": str(condominio.id),
-        "nome": condominio.nome,
-        "endereco": condominio.endereco
-    }), 201
+    identidade_jwt = get_jwt_identity()
+    usuario_id = uuid.UUID(identidade_jwt)
+
+    try:
+        condominio = CondominioService.cadastrar(
+            usuario_id=usuario_id,
+            nome=data["nome"],
+            endereco=data["endereco"],
+            cnpj=data.get("cnpj")
+        )
+        return jsonify({
+            "id": str(condominio.id),
+            "nome": condominio.nome,
+            "endereco": condominio.endereco,
+            "cnpj": condominio.cnpj
+        }), 201
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 409
+
