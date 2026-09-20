@@ -1,6 +1,6 @@
 from flask import Flask
 from config import config_by_name
-from app.extensions import db, migrate, jwt, cors
+from app.extensions import db, migrate, jwt, cors, mail
 
 def create_app(config_name="development"):
     app = Flask(__name__)
@@ -10,6 +10,7 @@ def create_app(config_name="development"):
     migrate.init_app(app, db)
     jwt.init_app(app)
     cors.init_app(app)
+    mail.init_app(app)
 
     from app import models
 

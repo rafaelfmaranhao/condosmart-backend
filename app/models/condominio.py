@@ -12,7 +12,7 @@ class Condominio(db.Model):
     nome: Mapped[str] = mapped_column(String(150), nullable=False)
     cnpj: Mapped[Optional[str]] = mapped_column(String(18), unique=True, nullable=True)
     endereco: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     blocos: Mapped[List["Bloco"]] = relationship(back_populates="condominio", cascade="all, delete-orphan")
     vinculos: Mapped[List["VinculoCondominio"]] = relationship(back_populates="condominio", cascade="all, delete-orphan")

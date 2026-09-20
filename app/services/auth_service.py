@@ -1,7 +1,10 @@
+from random import randint
+from datetime import datetime, timezone, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask_jwt_extended import create_access_token
+from flask_jwt_extended import create_access_token, create_refresh_token
+from flask_mail import Message
 from app.models.usuario import Usuario
-from app.extensions import db
+from app.extensions import db, mail
 
 class AuthService:
     @staticmethod
@@ -32,3 +35,61 @@ class AuthService:
         refresh_token = create_refresh_token(identity=str(usuario.id))
 
         return access_token, refresh_token, usuario
+
+    @staticmethod
+    def recuperacao_senha(email: str):
+        stmt = db.select(Usuario).where(Usuario.email == email)
+        usuario = db.session.scalar(stmt)
+        if not usuario:
+            raise ValueError("Usuário com este e-mail não foi encontrado.")
+
+        codigo = f"{randint(100000, 999999)}"
+        usuario.codigo_recuperacao = codigo
+        usuario.codigo_expira_em = datetime.now(timezone.utc) + timedelta(minutes=15)
+        db.session.commit()
+
+        msg = Message(
+            
+            subject="Código de Recuperação de Senha - CondoSmart",
+            recipients=[usuario.email],
+            body=f"""Olá, {usuario.nome}!
+
+Você solicitou a recuperação da sua senha no CondoSmart.
+Seu código de verificação é:
+
+{codigo}
+
+Este código é válido por 20 minutos.
+Se você não solicitou essa recuperação, por favor ignore este e-mail.
+"""
+        )
+        mail.send(msg)
+        return True
+
+    @staticmethod
+    def redefinir_senha(email: str, codigo: str, nova_senha: str):
+        stmt = db.select(Usuario).where(Usuario.email == email)
+        usuario = db.session.scalar(stmt)
+
+        if not usuario:
+            raise ValueError("Usuário não encontrado.")
+
+        if not usuario.codigo_recuperacao or usuario.codigo_recuperacao != codigo.strip():
+            raise ValueError("Código de recuperação inválido.")
+
+        agora = datetime.now(timezone.utc)
+        expira_em = usuario.codigo_expira_em
+        if expira_em:
+            if expira_em.tzinfo is None:
+                expira_em = expira_em.replace(tzinfo=timezone.utc)
+            if agora > expira_em:
+                raise ValueError("O código de recuperação expirou. Solicite um novo código.")
+        else:
+            raise ValueError("Nenhuma solicitação de recuperação pendente para este usuário.")
+
+        usuario.senha_hash = generate_password_hash(nova_senha)
+        usuario.codigo_recuperacao = None
+        usuario.codigo_expira_em = None
+        db.session.commit()
+        return True
+
