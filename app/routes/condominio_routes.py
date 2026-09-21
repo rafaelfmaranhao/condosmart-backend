@@ -2,6 +2,7 @@ import uuid
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.services.condominio_service import CondominioService
+from app.services.dashboard_service import DashboardService
 
 condominio_bp = Blueprint("condominios", __name__)
 
@@ -45,3 +46,20 @@ def cadastrar():
     except ValueError as e:
         return jsonify({"erro": str(e)}), 409
 
+
+@condominio_bp.route("/<condominio_id>/dashboard", methods=["GET"])
+@jwt_required()
+def dashboard(condominio_id):
+    identidade_jwt = get_jwt_identity()
+    usuario_id = uuid.UUID(identidade_jwt)
+
+    try:
+        cond_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    try:
+        resumo = DashboardService.obter_resumo(cond_uuid, usuario_id)
+        return jsonify(resumo), 200
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404
