@@ -93,9 +93,3 @@ Se você não solicitou essa recuperação, por favor ignore este e-mail.
         usuario.codigo_expira_em = None
         db.session.commit()
         return True
-
-
-    @staticmethod
-    def gerar_access_token(identidade: str):
-        return create_access_token(identity=identidade)
-

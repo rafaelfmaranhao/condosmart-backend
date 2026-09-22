@@ -7,18 +7,7 @@ from app.extensions import db
 
 auth_bp = Blueprint("auth", __name__)
 
-@auth_bp.route("/refresh", methods=["POST"])
-@jwt_required(refresh=True)
-def refresh():
-    identidade = get_jwt_identity()
 
-    novo_access_token = AuthService.gerar_access_token(
-        identidade
-    )
-
-    return jsonify({
-        "access_token": novo_access_token
-    }), 200
 @auth_bp.route("/cadastrar", methods=["POST"])
 def cadastrar():
     data = request.get_json() or {}
@@ -44,7 +33,6 @@ def cadastrar():
 
 @auth_bp.route("/login", methods=["POST"])
 def login():
-    
     data = request.get_json() or {}
     if not data.get("email") or not data.get("senha"):
         return jsonify({"erro": "Email e senha são obrigatórios."}), 400
