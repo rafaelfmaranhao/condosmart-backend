@@ -40,6 +40,7 @@ class AuthService:
 
         return access_token, refresh_token, usuario
 
+
     @staticmethod
     def recuperacao_senha(email: str):
         stmt = db.select(Usuario).where(Usuario.email == email)
@@ -99,4 +100,3 @@ Se você não solicitou essa recuperação, por favor ignore este e-mail.
         usuario.codigo_expira_em = None
         db.session.commit()
         return True
-

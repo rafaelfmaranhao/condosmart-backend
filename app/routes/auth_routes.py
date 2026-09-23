@@ -7,6 +7,7 @@ from app.extensions import db
 
 auth_bp = Blueprint("auth", __name__)
 
+
 @auth_bp.route("/cadastrar", methods=["POST"])
 def cadastrar():
     data = request.get_json() or {}
