@@ -10,6 +10,10 @@ class AuthService:
     @staticmethod
     def registrar(nome: str, email: str, senha: str, telefone: str = None) -> Usuario:
         stmt = db.select(Usuario).where(Usuario.email == email)
+
+        if len(senha) < 8:
+            raise ValueError("Somente permitido senha com 8 ou mais caracteres.")
+
         if db.session.scalar(stmt):
             raise ValueError("Email já cadastrado.")
 
@@ -72,6 +76,9 @@ Se você não solicitou essa recuperação, por favor ignore este e-mail.
         stmt = db.select(Usuario).where(Usuario.email == email)
         usuario = db.session.scalar(stmt)
 
+        if len(nova_senha) < 8:
+            raise ValueError("Somente permitido senha com 8 ou mais caracteres.")
+
         if not usuario:
             raise ValueError("Usuário não encontrado.")
 
@@ -93,9 +100,3 @@ Se você não solicitou essa recuperação, por favor ignore este e-mail.
         usuario.codigo_expira_em = None
         db.session.commit()
         return True
-
-
-    @staticmethod
-    def gerar_access_token(identidade: str):
-        return create_access_token(identity=identidade)
-

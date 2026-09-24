@@ -7,6 +7,7 @@ from app.extensions import db
 
 auth_bp = Blueprint("auth", __name__)
 
+
 @auth_bp.route("/cadastrar", methods=["POST"])
 def cadastrar():
     data = request.get_json() or {}
@@ -32,7 +33,6 @@ def cadastrar():
 
 @auth_bp.route("/login", methods=["POST"])
 def login():
-    
     data = request.get_json() or {}
     if not data.get("email") or not data.get("senha"):
         return jsonify({"erro": "Email e senha são obrigatórios."}), 400
