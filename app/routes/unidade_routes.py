@@ -95,7 +95,7 @@ def vincular_morador(condominio_id, unidade_id):
     if not email or not tipo_vinculo:
         return jsonify({"erro": "Email e tipo de vínculo são obrigatórios."}), 400
 
-    tipos_validos = ["proprietario", "morador", "inquilino"]
+    tipos_validos = ["proprietario", "morador"]
     if tipo_vinculo not in tipos_validos:
         return jsonify({"erro": f"Tipo de vínculo inválido. Use: {', '.join(tipos_validos)}"}), 400
 

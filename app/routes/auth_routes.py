@@ -15,6 +15,9 @@ def cadastrar():
         if not data.get(campo):
             return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
 
+    if len(data["senha"]) < 8:
+        return jsonify({"erro": "Somente permitido senha com 8 ou mais caracteres."}), 400
+
     try:
         usuario = AuthService.registrar(
             nome=data["nome"],
@@ -68,7 +71,7 @@ def refresh():
 def perfil():
     identidade_jwt = get_jwt_identity()
     usuario_uuid = uuid.UUID(identidade_jwt)
-    
+
     usuario = db.session.get(Usuario, usuario_uuid)
     if not usuario:
         return jsonify({"erro": "Usuário não encontrado."}), 404

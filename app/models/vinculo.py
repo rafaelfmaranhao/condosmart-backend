@@ -32,7 +32,7 @@ class VinculoUnidade(db.Model):
     unidade_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("unidades.id"), nullable=False)
     
     tipo_vinculo: Mapped[str] = mapped_column(
-        Enum("proprietario", "morador", "inquilino", name="tipo_vinculo_unidade_enum"),
+        Enum("proprietario", "morador", name="tipo_vinculo_unidade_enum"),
         nullable=False
     )
     data_inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

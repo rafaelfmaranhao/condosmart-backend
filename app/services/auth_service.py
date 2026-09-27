@@ -11,9 +11,6 @@ class AuthService:
     def registrar(nome: str, email: str, senha: str, telefone: str = None) -> Usuario:
         stmt = db.select(Usuario).where(Usuario.email == email)
 
-        if len(senha) < 8:
-            raise ValueError("Somente permitido senha com 8 ou mais caracteres.")
-
         if db.session.scalar(stmt):
             raise ValueError("Email já cadastrado.")
 
@@ -26,6 +23,7 @@ class AuthService:
         db.session.add(novo_usuario)
         db.session.commit()
         return novo_usuario
+
 
     @staticmethod
     def autenticar(email: str, senha: str):
@@ -50,11 +48,10 @@ class AuthService:
 
         codigo = f"{randint(100000, 999999)}"
         usuario.codigo_recuperacao = codigo
-        usuario.codigo_expira_em = datetime.now(timezone.utc) + timedelta(minutes=15)
+        usuario.codigo_expira_em = datetime.now(timezone.utc) + timedelta(minutes=20)
         db.session.commit()
 
         msg = Message(
-            
             subject="Código de Recuperação de Senha - CondoSmart",
             recipients=[usuario.email],
             body=f"""Olá, {usuario.nome}!
@@ -70,6 +67,7 @@ Se você não solicitou essa recuperação, por favor ignore este e-mail.
         )
         mail.send(msg)
         return True
+
 
     @staticmethod
     def redefinir_senha(email: str, codigo: str, nova_senha: str):
