@@ -1,6 +1,6 @@
 import uuid
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token
+from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
 from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
 from app.extensions import db
@@ -61,8 +61,11 @@ def login():
 def refresh():
     identidade_jwt = get_jwt_identity()
     novo_access_token = create_access_token(identity=identidade_jwt)
+    novo_refresh_token = create_refresh_token(identity=identidade_jwt)
+
     return jsonify({
-        "access_token": novo_access_token
+        "access_token": novo_access_token,
+        "refresh_token": novo_refresh_token
     }), 200
 
 

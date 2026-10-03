@@ -9,7 +9,6 @@ class UnidadeService:
 
     @staticmethod
     def _validar_sindico(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
-        """Garante que o usuário é síndico ativo do condomínio."""
         stmt = db.select(VinculoCondominio).where(
             VinculoCondominio.usuario_id == usuario_id,
             VinculoCondominio.condominio_id == condominio_id,
@@ -23,7 +22,6 @@ class UnidadeService:
 
     @staticmethod
     def listar_blocos(condominio_id: uuid.UUID):
-        """Retorna todos os blocos do condomínio com suas unidades."""
         stmt = (
             db.select(Bloco)
             .where(Bloco.condominio_id == condominio_id)
@@ -74,7 +72,7 @@ class UnidadeService:
 
 
     @staticmethod
-    def vincular_morador(usuario_id: uuid.UUID, condominio_id: uuid.UUID,
+    def vincular_usuario(usuario_id: uuid.UUID, condominio_id: uuid.UUID,
                          unidade_id: uuid.UUID, email: str,
                          tipo_vinculo: str, nome: str = None) -> VinculoUnidade:
         UnidadeService._validar_sindico(usuario_id, condominio_id)
