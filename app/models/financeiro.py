@@ -1,12 +1,18 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from sqlalchemy import String, Numeric, Date, ForeignKey, Enum, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
+if TYPE_CHECKING:
+    from app.models.condominio import Condominio, Unidade
+
 class CategoriaFinanceira(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     __tablename__ = "categorias_financeiras"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -18,6 +24,9 @@ class CategoriaFinanceira(db.Model):
 
 
 class Despesa(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+    
     __tablename__ = "despesas"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -33,6 +42,9 @@ class Despesa(db.Model):
 
 
 class Cobranca(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     __tablename__ = "cobrancas"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

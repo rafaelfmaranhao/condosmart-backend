@@ -1,5 +1,6 @@
 from random import randint
 from datetime import datetime, timezone, timedelta
+from typing_extensions import Optional
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, create_refresh_token
 from flask_mail import Message
@@ -8,7 +9,7 @@ from app.extensions import db, mail
 
 class AuthService:
     @staticmethod
-    def registrar(nome: str, email: str, senha: str, telefone: str = None) -> Usuario:
+    def registrar(nome: str, email: str, senha: str, telefone: Optional[str] = None) -> Usuario:
         stmt = db.select(Usuario).where(Usuario.email == email)
 
         if db.session.scalar(stmt):

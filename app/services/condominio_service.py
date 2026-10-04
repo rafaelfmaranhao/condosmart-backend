@@ -1,3 +1,4 @@
+from typing_extensions import Optional
 import uuid
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
@@ -36,7 +37,7 @@ class CondominioService:
         return db.session.scalars(stmt).all()
 
     @staticmethod
-    def cadastrar(usuario_id: uuid.UUID, nome: str, endereco: str, cnpj: str = None) -> Condominio:
+    def cadastrar(usuario_id: uuid.UUID, nome: str, endereco: str, cnpj: Optional[str] = None) -> Condominio:
         if cnpj:
             stmt = db.select(Condominio).where(Condominio.cnpj == cnpj)
             if db.session.scalar(stmt):
