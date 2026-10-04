@@ -6,6 +6,7 @@ from app.services.dashboard_service import DashboardService
 
 condominio_bp = Blueprint("condominios", __name__)
 
+
 @condominio_bp.route("/listar", methods=["GET"])
 @jwt_required()
 def listar():

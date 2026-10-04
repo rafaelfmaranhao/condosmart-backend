@@ -17,9 +17,11 @@ def create_app(config_name="development"):
     from app.routes.auth_routes import auth_bp
     from app.routes.condominio_routes import condominio_bp
     from app.routes.unidade_routes import unidade_bp
+    from app.routes.financeiro_routes import financeiro_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
+    app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
 
     return app
