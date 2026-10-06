@@ -1,6 +1,6 @@
 import uuid
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token
+from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
 from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
 from app.extensions import db
@@ -14,6 +14,9 @@ def cadastrar():
     for campo in ["nome", "email", "senha"]:
         if not data.get(campo):
             return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
+
+    if len(data["senha"]) < 8:
+        return jsonify({"erro": "Somente permitido senha com 8 ou mais caracteres."}), 400
 
     try:
         usuario = AuthService.registrar(
@@ -58,8 +61,11 @@ def login():
 def refresh():
     identidade_jwt = get_jwt_identity()
     novo_access_token = create_access_token(identity=identidade_jwt)
+    novo_refresh_token = create_refresh_token(identity=identidade_jwt)
+
     return jsonify({
-        "access_token": novo_access_token
+        "access_token": novo_access_token,
+        "refresh_token": novo_refresh_token
     }), 200
 
 
@@ -68,7 +74,7 @@ def refresh():
 def perfil():
     identidade_jwt = get_jwt_identity()
     usuario_uuid = uuid.UUID(identidade_jwt)
-    
+
     usuario = db.session.get(Usuario, usuario_uuid)
     if not usuario:
         return jsonify({"erro": "Usuário não encontrado."}), 404

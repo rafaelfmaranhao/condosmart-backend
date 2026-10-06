@@ -76,9 +76,9 @@ def criar_unidade(condominio_id, bloco_id):
         return jsonify({"erro": str(e)}), 409
 
 
-@unidade_bp.route("/<condominio_id>/unidades/<unidade_id>/moradores", methods=["POST"])
+@unidade_bp.route("/<condominio_id>/unidades/<unidade_id>/vinculos", methods=["POST"])
 @jwt_required()
-def vincular_morador(condominio_id, unidade_id):
+def vincular_usuario(condominio_id, unidade_id):
     identidade_jwt = get_jwt_identity()
     usuario_id = uuid.UUID(identidade_jwt)
 
@@ -95,12 +95,11 @@ def vincular_morador(condominio_id, unidade_id):
     if not email or not tipo_vinculo:
         return jsonify({"erro": "Email e tipo de vínculo são obrigatórios."}), 400
 
-    tipos_validos = ["proprietario", "morador", "inquilino"]
-    if tipo_vinculo not in tipos_validos:
-        return jsonify({"erro": f"Tipo de vínculo inválido. Use: {', '.join(tipos_validos)}"}), 400
+    if tipo_vinculo not in ["proprietario", "morador"]:
+        return jsonify({"erro": "Tipo de vínculo inválido."}), 400
 
     try:
-        vinculo = UnidadeService.vincular_morador(
+        vinculo = UnidadeService.vincular_usuario(
             usuario_id=usuario_id,
             condominio_id=cond_uuid,
             unidade_id=unid_uuid,

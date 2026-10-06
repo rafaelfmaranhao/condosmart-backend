@@ -1,0 +1,274 @@
+import uuid
+from datetime import datetime, date
+from decimal import Decimal
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required
+from app.services.financeiro_service import FinanceiroService
+
+financeiro_bp = Blueprint("financeiro", __name__)
+
+
+@financeiro_bp.route("/categorias", methods=["GET"])
+@jwt_required()
+def listar_categorias():
+    tipo = request.args.get("tipo")
+    categorias = FinanceiroService.listar_categorias(tipo=tipo)
+    return jsonify([{
+        "id": str(c.id),
+        "nome": c.nome,
+        "tipo": c.tipo
+    } for c in categorias]), 200
+
+
+@financeiro_bp.route("/categorias", methods=["POST"])
+@jwt_required()
+def criar_categoria():
+    data = request.get_json() or {}
+    nome = data.get("nome")
+    tipo = data.get("tipo")
+
+    if not nome or not tipo:
+        return jsonify({"erro": "Nome e tipo ('receita' ou 'despesa') são obrigatórios."}), 400
+
+    try:
+        categoria = FinanceiroService.criar_categoria(nome=nome, tipo=tipo)
+        return jsonify({
+            "id": str(categoria.id),
+            "nome": categoria.nome,
+            "tipo": categoria.tipo
+        }), 201
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 400
+
+
+@financeiro_bp.route("/condominio/<condominio_id>/resumo", methods=["GET"])
+@jwt_required()
+def obter_resumo(condominio_id):
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    mes = request.args.get("mes", type=int)
+    ano = request.args.get("ano", type=int)
+
+    try:
+        resumo = FinanceiroService.obter_resumo(condominio_id=condo_uuid, mes=mes, ano=ano)
+        return jsonify(resumo), 200
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404
+
+
+@financeiro_bp.route("/condominio/<condominio_id>/despesas", methods=["GET"])
+@jwt_required()
+def listar_despesas(condominio_id):
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    mes = request.args.get("mes", type=int)
+    ano = request.args.get("ano", type=int)
+    status = request.args.get("status")
+
+    despesas = FinanceiroService.listar_despesas(
+        condominio_id=condo_uuid,
+        mes=mes,
+        ano=ano,
+        status=status
+    )
+
+    return jsonify([{
+        "id": str(d.id),
+        "condominio_id": str(d.condominio_id),
+        "categoria_id": str(d.categoria_id),
+        "categoria_nome": d.categoria.nome if d.categoria else "Geral",
+        "descricao": d.descricao,
+        "valor": float(d.valor),
+        "data_vencimento": d.data_vencimento.isoformat(),
+        "data_pagamento": d.data_pagamento.isoformat() if d.data_pagamento else None,
+        "status": "pago" if d.data_pagamento else "pendente"
+    } for d in despesas]), 200
+
+
+@financeiro_bp.route("/despesas", methods=["POST"])
+@jwt_required()
+def cadastrar_despesa():
+    data = request.get_json() or {}
+    for campo in ["condominio_id", "categoria_id", "descricao", "valor", "data_vencimento"]:
+        if not data.get(campo):
+            return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
+
+    try:
+        condo_uuid = uuid.UUID(data["condominio_id"])
+        cat_uuid = uuid.UUID(data["categoria_id"])
+        valor = Decimal(str(data["valor"]))
+        vencimento = datetime.strptime(data["data_vencimento"], "%Y-%m-%d").date()
+
+        pagamento = None
+        if data.get("data_pagamento"):
+            pagamento = datetime.strptime(data["data_pagamento"], "%Y-%m-%d").date()
+
+        despesa = FinanceiroService.cadastrar_despesa(
+            condominio_id=condo_uuid,
+            categoria_id=cat_uuid,
+            descricao=data["descricao"],
+            valor=valor,
+            data_vencimento=vencimento,
+            data_pagamento=pagamento
+        )
+
+        return jsonify({
+            "id": str(despesa.id),
+            "descricao": despesa.descricao,
+            "valor": float(despesa.valor),
+            "data_vencimento": despesa.data_vencimento.isoformat(),
+            "status": "pago" if despesa.data_pagamento else "pendente",
+            "mensagem": "Despesa lançada com sucesso!"
+        }), 201
+
+    except (ValueError, TypeError) as e:
+        return jsonify({"erro": str(e)}), 400
+
+
+@financeiro_bp.route("/despesas/<despesa_id>/pagar", methods=["PATCH"])
+@jwt_required()
+def pagar_despesa(despesa_id):
+    try:
+        despesa_uuid = uuid.UUID(despesa_id)
+    except ValueError:
+        return jsonify({"erro": "ID de despesa inválido."}), 400
+
+    data = request.get_json() or {}
+    data_pagamento = None
+    if data.get("data_pagamento"):
+        try:
+            data_pagamento = datetime.strptime(data["data_pagamento"], "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify({"erro": "Formato de data inválido. Use AAAA-MM-DD."}), 400
+
+    try:
+        despesa = FinanceiroService.registrar_pagamento_despesa(
+            despesa_id=despesa_uuid,
+            data_pagamento=data_pagamento
+        )
+        return jsonify({
+            "id": str(despesa.id),
+            "descricao": despesa.descricao,
+            "data_pagamento": despesa.data_pagamento.isoformat() if despesa.data_pagamento else None,
+            "status": "pago",
+            "mensagem": "Pagamento da despesa registrado com sucesso."
+        }), 200
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404
+
+
+@financeiro_bp.route("/condominio/<condominio_id>/cobrancas", methods=["GET"])
+@jwt_required()
+def listar_cobrancas(condominio_id):
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    mes = request.args.get("mes", type=int)
+    ano = request.args.get("ano", type=int)
+    status = request.args.get("status")
+
+    cobrancas = FinanceiroService.listar_cobrancas(
+        condominio_id=condo_uuid,
+        mes=mes,
+        ano=ano,
+        status=status
+    )
+
+    resultado = []
+    for c in cobrancas:
+        unidade_nome = c.unidade.numero if c.unidade else "N/A"
+        bloco_nome = c.unidade.bloco.nome if (c.unidade and c.unidade.bloco) else "N/A"
+
+        morador_nome = "Sem morador cadastrado"
+        if c.unidade and c.unidade.vinculos:
+            for v in c.unidade.vinculos:
+                if v.ativo and v.usuario:
+                    morador_nome = v.usuario.nome
+                    break
+
+        resultado.append({
+            "id": str(c.id),
+            "unidade_id": str(c.unidade_id),
+            "unidade": unidade_nome,
+            "bloco": bloco_nome,
+            "morador": morador_nome,
+            "categoria_nome": c.categoria.nome if c.categoria else "Taxa Condominial",
+            "valor": float(c.valor),
+            "data_vencimento": c.data_vencimento.isoformat(),
+            "data_pagamento": c.data_pagamento.isoformat() if c.data_pagamento else None,
+            "status": c.status
+        })
+
+    return jsonify(resultado), 200
+
+
+@financeiro_bp.route("/cobrancas", methods=["POST"])
+@jwt_required()
+def cadastrar_cobranca():
+    data = request.get_json() or {}
+    for campo in ["unidade_id", "categoria_id", "valor", "data_vencimento"]:
+        if not data.get(campo):
+            return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
+
+    try:
+        unidade_uuid = uuid.UUID(data["unidade_id"])
+        cat_uuid = uuid.UUID(data["categoria_id"])
+        valor = Decimal(str(data["valor"]))
+        vencimento = datetime.strptime(data["data_vencimento"], "%Y-%m-%d").date()
+
+        cobranca = FinanceiroService.cadastrar_cobranca(
+            unidade_id=unidade_uuid,
+            categoria_id=cat_uuid,
+            valor=valor,
+            data_vencimento=vencimento
+        )
+
+        return jsonify({
+            "id": str(cobranca.id),
+            "valor": float(cobranca.valor),
+            "data_vencimento": cobranca.data_vencimento.isoformat(),
+            "status": cobranca.status,
+            "mensagem": "Cobrança gerada com sucesso!"
+        }), 201
+
+    except (ValueError, TypeError) as e:
+        return jsonify({"erro": str(e)}), 400
+
+
+@financeiro_bp.route("/cobrancas/<cobranca_id>/pagar", methods=["PATCH"])
+@jwt_required()
+def pagar_cobranca(cobranca_id):
+    try:
+        cobranca_uuid = uuid.UUID(cobranca_id)
+    except ValueError:
+        return jsonify({"erro": "ID de cobrança inválido."}), 400
+
+    data = request.get_json() or {}
+    data_pagamento = None
+    if data.get("data_pagamento"):
+        try:
+            data_pagamento = datetime.strptime(data["data_pagamento"], "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify({"erro": "Formato de data inválido. Use AAAA-MM-DD."}), 400
+
+    try:
+        cobranca = FinanceiroService.registrar_pagamento_cobranca(
+            cobranca_id=cobranca_uuid,
+            data_pagamento=data_pagamento
+        )
+        return jsonify({
+            "id": str(cobranca.id),
+            "data_pagamento": cobranca.data_pagamento.isoformat() if cobranca.data_pagamento else None,
+            "status": cobranca.status,
+            "mensagem": "Pagamento da cobrança registrado com sucesso."
+        }), 200
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404

@@ -1,11 +1,17 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import String, DateTime, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
+if TYPE_CHECKING:
+    from app.models.vinculo import VinculoCondominio, VinculoUnidade
+
 class Usuario(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     __tablename__ = "usuarios"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

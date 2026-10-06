@@ -1,11 +1,18 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from sqlalchemy import Boolean, DateTime, ForeignKey, Enum, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
+if TYPE_CHECKING:
+    from app.models.condominio import Condominio, Unidade
+    from app.models.usuario import Usuario
+
 class VinculoCondominio(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     __tablename__ = "vinculos_condominio"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -25,6 +32,9 @@ class VinculoCondominio(db.Model):
 
 
 class VinculoUnidade(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
     __tablename__ = "vinculos_unidade"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -32,7 +42,7 @@ class VinculoUnidade(db.Model):
     unidade_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("unidades.id"), nullable=False)
     
     tipo_vinculo: Mapped[str] = mapped_column(
-        Enum("proprietario", "morador", "inquilino", name="tipo_vinculo_unidade_enum"),
+        Enum("proprietario", "morador", name="tipo_vinculo_unidade_enum"),
         nullable=False
     )
     data_inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
