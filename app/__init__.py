@@ -1,7 +1,7 @@
 from flask import Flask
 from config import config_by_name
 from app.extensions import db, migrate, jwt, cors, mail
-
+from app.routes.aviso_routes import aviso_bp
 def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(config_name))
@@ -21,5 +21,6 @@ def create_app(config_name="development"):
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
+    app.register_blueprint(aviso_bp, url_prefix="/aviso")
 
     return app
