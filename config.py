@@ -33,6 +33,8 @@ class ProductionConfig(Config):
     DEBUG = False
 
 config_by_name = {
+    "development": DevelopmentConfig,
+    "production": ProductionConfig,
     "dev": DevelopmentConfig,
     "prod": ProductionConfig
 }
