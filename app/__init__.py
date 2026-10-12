@@ -23,7 +23,7 @@ def create_app(config_name="development"):
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
-    app.register_blueprint(enquete_bp, url_prefiz="/enquetes")
+    app.register_blueprint(enquete_bp, url_prefix="/enquetes")
     app.register_blueprint(aviso_bp, url_prefix="/aviso")
     app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
 
