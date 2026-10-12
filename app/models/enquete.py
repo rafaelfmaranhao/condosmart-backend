@@ -22,6 +22,8 @@ class Enquete(db.Model):
     votos: Mapped[List['VotosEnquetes']] = relationship(
         back_populates='enquete', cascade='all, delete-orphan'
     )
+
+
 class OpcaoEnquete(db.Model):
     __tablename__ = 'opcoes_enquete'
 
@@ -32,6 +34,8 @@ class OpcaoEnquete(db.Model):
     votos: Mapped[List['VotosEnquetes']] = relationship(
         back_populates='opcao', cascade='all, delete-orphan'
     )
+
+
 class VotosEnquetes(db.Model):
     __tablename__ = 'votos_enquetes'
 
@@ -40,10 +44,10 @@ class VotosEnquetes(db.Model):
     enquete_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('enquete.id'), nullable=False)
     opcao_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('opcoes_enquete.id'), nullable=False)
     votado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    usuario_id: Mapped[str] = mapped_column(ForeignKey('usuarios.id'), nullable=False)
-    enquetes: Mapped['Enquete'] = relationship (back_populates='votos')
-    opcao: Mapped['OpcaoEnquete'] = relationship (back_populates='votos')
+    usuario_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey('usuarios.id'), nullable=False)
+    enquete: Mapped['Enquete'] = relationship(back_populates='votos')
+    opcao: Mapped['OpcaoEnquete'] = relationship(back_populates='votos')
 
     __table_args__ = (
-            UniqueConstraint('enquete_id', 'usuario_id', name='uq_voto_unico_por_enquete'),
+        UniqueConstraint('enquete_id', 'usuario_id', name='uq_voto_unico_por_enquete'),
     )
