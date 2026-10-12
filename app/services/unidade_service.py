@@ -106,14 +106,15 @@ class UnidadeService:
             db.session.add(morador)
             db.session.flush()
 
-        # Verifica se já existe vínculo ativo nesta unidade
         stmt_vinculo = db.select(VinculoUnidade).where(
             VinculoUnidade.usuario_id == morador.id,
             VinculoUnidade.unidade_id == unidade_id,
+            VinculoUnidade.tipo_vinculo == tipo_vinculo,
             VinculoUnidade.ativo.is_(True),
         )
         if db.session.scalar(stmt_vinculo):
-            raise ValueError("Este morador já está vinculado a esta unidade.")
+            papel_nome = "proprietário" if tipo_vinculo == "proprietario" else "morador"
+            raise ValueError(f"Este usuário já está vinculado como {papel_nome} nesta unidade.")
 
         vinculo = VinculoUnidade(
             usuario_id=morador.id,
