@@ -37,8 +37,8 @@ class VotosEnquetes(db.Model):
 
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    enquete_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('enquetes.id'), nullable=False)
-    opcao_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('opcoes_enquete_id'), nullable=False)
+    enquete_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('enquete.id'), nullable=False)
+    opcao_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('opcoes_enquete.id'), nullable=False)
     votado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     usuario_id: Mapped[str] = mapped_column(ForeignKey('usuarios.id'), nullable=False)
     enquetes: Mapped['Enquete'] = relationship (back_populates='votos')
