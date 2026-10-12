@@ -31,6 +31,7 @@ def cadastrar():
         }), 201
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
+
 @aviso_bp.route("/listar/<condominio_id>", methods=["GET"])
 @jwt_required()
 def listar(condominio_id):

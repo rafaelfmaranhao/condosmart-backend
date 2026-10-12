@@ -1,3 +1,4 @@
+from app.models import usuario
 import uuid
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
@@ -72,19 +73,10 @@ def refresh():
 @auth_bp.route("/perfil", methods=["GET"])
 @jwt_required()
 def perfil():
-    identidade_jwt = get_jwt_identity()
-    usuario_uuid = uuid.UUID(identidade_jwt)
-
-    usuario = db.session.get(Usuario, usuario_uuid)
-    if not usuario:
-        return jsonify({"erro": "Usuário não encontrado."}), 404
-
-    return jsonify({
-        "id": str(usuario.id),
-        "nome": usuario.nome,
-        "email": usuario.email,
-        "telefone": usuario.telefone
-    }), 200
+    try:
+        return jsonify(AuthService.obter_perfil(uuid.UUID(get_jwt_identity()))), 200
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404
 
 
 @auth_bp.route("/recuperar-senha", methods=["POST"])

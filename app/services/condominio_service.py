@@ -1,5 +1,6 @@
 from typing_extensions import Optional
 import uuid
+import re
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.extensions import db
@@ -7,7 +8,6 @@ from app.extensions import db
 class CondominioService:
     @staticmethod
     def listar(usuario_id: uuid.UUID):
-        # IDs de condomínios onde o usuário tem vínculo direto (síndico, porteiro, etc.)
         subq_condo = (
             db.select(VinculoCondominio.condominio_id)
             .where(
@@ -16,7 +16,6 @@ class CondominioService:
             )
         )
 
-        # IDs de condomínios onde o usuário tem vínculo através de unidade (morador, inquilino, etc.)
         subq_unidade = (
             db.select(Bloco.condominio_id)
             .join(Unidade, Unidade.bloco_id == Bloco.id)
@@ -38,12 +37,22 @@ class CondominioService:
 
     @staticmethod
     def cadastrar(usuario_id: uuid.UUID, nome: str, endereco: str, cnpj: Optional[str] = None) -> Condominio:
-        if cnpj:
-            stmt = db.select(Condominio).where(Condominio.cnpj == cnpj)
+        cnpj_formatado = None
+        if cnpj and cnpj.strip():
+            digitos_cnpj = re.sub(r"\D", "", cnpj)
+            if len(digitos_cnpj) != 14:
+                raise ValueError("O CNPJ deve conter exatamente 14 dígitos numéricos.")
+
+            cnpj_formatado = (
+                f"{digitos_cnpj[:2]}.{digitos_cnpj[2:5]}.{digitos_cnpj[5:8]}/"
+                f"{digitos_cnpj[8:12]}-{digitos_cnpj[12:]}"
+            )
+
+            stmt = db.select(Condominio).where(Condominio.cnpj == cnpj_formatado)
             if db.session.scalar(stmt):
                 raise ValueError("CNPJ já cadastrado para outro condomínio.")
 
-        condominio = Condominio(nome=nome, endereco=endereco, cnpj=cnpj)
+        condominio = Condominio(nome=nome.strip(), endereco=endereco.strip(), cnpj=cnpj_formatado)
         db.session.add(condominio)
         db.session.flush()
 
