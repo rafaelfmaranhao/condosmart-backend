@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional, List
 from sqlalchemy import extract, func
-from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca
+from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receita
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoUnidade
 from app.models.usuario import Usuario
@@ -15,6 +15,7 @@ CATEGORIAS_PADRAO = [
     {"nome": "Fundo de Reserva", "tipo": "receita"},
     {"nome": "Uso de Espaço Comum", "tipo": "receita"},
     {"nome": "Multas e Juros", "tipo": "receita"},
+    {"nome": "Aporte de Caixa", "tipo": "receita"},
 
     {"nome": "Energia Elétrica", "tipo": "despesa"},
     {"nome": "Água e Esgoto", "tipo": "despesa"},
@@ -73,8 +74,8 @@ class FinanceiroService:
         mes_atual = mes if mes is not None else hoje.month
         ano_atual = ano if ano is not None else hoje.year
 
-        # 1. Total de Receitas Pagas no Mês (Cobranças com status='pago')
-        stmt_receitas = (
+        # 1. Total de Receitas Pagas no Mês (Cobranças com status='pago' + Aportes/Receitas de Caixa)
+        stmt_cobrancas = (
             db.select(func.coalesce(func.sum(Cobranca.valor), 0))
             .join(Unidade, Unidade.id == Cobranca.unidade_id)
             .join(Bloco, Bloco.id == Unidade.bloco_id)
@@ -85,7 +86,19 @@ class FinanceiroService:
                 extract("year", Cobranca.data_vencimento) == ano_atual
             )
         )
-        total_receitas_pagas = Decimal(str(db.session.scalar(stmt_receitas) or 0))
+        total_cobrancas_pagas = Decimal(str(db.session.scalar(stmt_cobrancas) or 0))
+
+        stmt_receitas_caixa = (
+            db.select(func.coalesce(func.sum(Receita.valor), 0))
+            .where(
+                Receita.condominio_id == condominio_id,
+                extract("month", Receita.data_recebimento) == mes_atual,
+                extract("year", Receita.data_recebimento) == ano_atual
+            )
+        )
+        total_receitas_caixa = Decimal(str(db.session.scalar(stmt_receitas_caixa) or 0))
+
+        total_receitas_pagas = total_cobrancas_pagas + total_receitas_caixa
 
         # 2. Total de Despesas Pagas no Mês
         stmt_despesas_pagas = (
@@ -322,3 +335,48 @@ class FinanceiroService:
         cobranca.data_pagamento = data_pagamento or date.today()
         db.session.commit()
         return cobranca
+
+    @staticmethod
+    def cadastrar_receita(
+        condominio_id: uuid.UUID,
+        descricao: str,
+        valor: Decimal,
+        data_recebimento: date,
+        categoria_id: Optional[uuid.UUID] = None
+    ) -> Receita:
+        condominio = db.session.get(Condominio, condominio_id)
+        if not condominio:
+            raise ValueError("Condomínio não encontrado.")
+
+        if categoria_id:
+            categoria = db.session.get(CategoriaFinanceira, categoria_id)
+            if not categoria:
+                raise ValueError("Categoria financeira não encontrada.")
+
+        if valor <= 0:
+            raise ValueError("O valor deve ser maior que zero.")
+
+        receita = Receita(
+            condominio_id=condominio_id,
+            categoria_id=categoria_id,
+            descricao=descricao.strip(),
+            valor=valor,
+            data_recebimento=data_recebimento
+        )
+        db.session.add(receita)
+        db.session.commit()
+        return receita
+
+    @staticmethod
+    def listar_receitas(
+        condominio_id: uuid.UUID,
+        mes: Optional[int] = None,
+        ano: Optional[int] = None
+    ) -> List[Receita]:
+        stmt = db.select(Receita).where(Receita.condominio_id == condominio_id)
+        if mes is not None:
+            stmt = stmt.where(extract("month", Receita.data_recebimento) == mes)
+        if ano is not None:
+            stmt = stmt.where(extract("year", Receita.data_recebimento) == ano)
+        stmt = stmt.order_by(Receita.data_recebimento.desc())
+        return list(db.session.scalars(stmt).all())

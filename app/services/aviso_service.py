@@ -1,5 +1,5 @@
 import uuid
-from app.models.avisos import Aviso
+from app.models.comunicacao import Aviso
 from app.extensions import db
 
 class AvisoService:

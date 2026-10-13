@@ -272,3 +272,66 @@ def pagar_cobranca(cobranca_id):
         }), 200
     except ValueError as e:
         return jsonify({"erro": str(e)}), 404
+
+
+@financeiro_bp.route("/receitas", methods=["POST"])
+@jwt_required()
+def cadastrar_receita():
+    data = request.get_json() or {}
+    for campo in ["condominio_id", "descricao", "valor", "data_recebimento"]:
+        if not data.get(campo):
+            return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
+
+    try:
+        condo_uuid = uuid.UUID(data["condominio_id"])
+        cat_uuid = uuid.UUID(data["categoria_id"]) if data.get("categoria_id") else None
+        valor = Decimal(str(data["valor"]))
+        data_rec = datetime.strptime(data["data_recebimento"], "%Y-%m-%d").date()
+
+        receita = FinanceiroService.cadastrar_receita(
+            condominio_id=condo_uuid,
+            categoria_id=cat_uuid,
+            descricao=data["descricao"],
+            valor=valor,
+            data_recebimento=data_rec
+        )
+
+        return jsonify({
+            "id": str(receita.id),
+            "descricao": receita.descricao,
+            "valor": float(receita.valor),
+            "data_recebimento": receita.data_recebimento.isoformat(),
+            "mensagem": "Saldo adicionado ao caixa com sucesso!"
+        }), 201
+
+    except (ValueError, TypeError) as e:
+        return jsonify({"erro": str(e)}), 400
+
+
+@financeiro_bp.route("/condominio/<condominio_id>/receitas", methods=["GET"])
+@jwt_required()
+def listar_receitas(condominio_id):
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    mes = request.args.get("mes", type=int)
+    ano = request.args.get("ano", type=int)
+
+    receitas = FinanceiroService.listar_receitas(
+        condominio_id=condo_uuid,
+        mes=mes,
+        ano=ano
+    )
+
+    return jsonify([{
+        "id": str(r.id),
+        "condominio_id": str(r.condominio_id),
+        "categoria_id": str(r.categoria_id) if r.categoria_id else None,
+        "categoria_nome": r.categoria.nome if r.categoria else "Entrada Geral",
+        "descricao": r.descricao,
+        "valor": float(r.valor),
+        "data_recebimento": r.data_recebimento.isoformat()
+    } for r in receitas]), 200
+

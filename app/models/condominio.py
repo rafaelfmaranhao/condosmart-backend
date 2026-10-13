@@ -7,7 +7,7 @@ from app.extensions import db
 
 if TYPE_CHECKING:
     from app.models.vinculo import VinculoCondominio, VinculoUnidade
-    from app.models.financeiro import Despesa, Cobranca
+    from app.models.financeiro import Despesa, Cobranca, Receita
 
 class Condominio(db.Model):
     def __init__(self, **kwargs):
@@ -24,6 +24,7 @@ class Condominio(db.Model):
     blocos: Mapped[List["Bloco"]] = relationship(back_populates="condominio", cascade="all, delete-orphan")
     vinculos: Mapped[List["VinculoCondominio"]] = relationship(back_populates="condominio", cascade="all, delete-orphan")
     despesas: Mapped[List["Despesa"]] = relationship(back_populates="condominio")
+    receitas: Mapped[List["Receita"]] = relationship(back_populates="condominio")
 
 
 class Bloco(db.Model):

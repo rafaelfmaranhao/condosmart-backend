@@ -61,3 +61,21 @@ class Cobranca(db.Model):
 
     unidade: Mapped["Unidade"] = relationship(back_populates="cobrancas")
     categoria: Mapped["CategoriaFinanceira"] = relationship()
+
+
+class Receita(db.Model):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+    __tablename__ = "receitas"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    condominio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("condominios.id"), nullable=False)
+    categoria_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categorias_financeiras.id"), nullable=True)
+    descricao: Mapped[str] = mapped_column(String(255), nullable=False)
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    data_recebimento: Mapped[date] = mapped_column(Date, nullable=False)
+
+    condominio: Mapped["Condominio"] = relationship(back_populates="receitas")
+    categoria: Mapped[Optional["CategoriaFinanceira"]] = relationship()
+

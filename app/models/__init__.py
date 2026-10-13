@@ -1,8 +1,9 @@
 from app.models.usuario import Usuario
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
-from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca
-from app.models.enquete import Enquete, OpcaoEnquete, VotosEnquetes
+from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receita
+from app.models.comunicacao import Aviso, Enquete, OpcaoEnquete, VotosEnquetes
+
 __all__ = [
     "Usuario",
     "Condominio",
@@ -13,4 +14,9 @@ __all__ = [
     "CategoriaFinanceira",
     "Despesa",
     "Cobranca",
+    "Receita",
+    "Aviso",
+    "Enquete",
+    "OpcaoEnquete",
+    "VotosEnquetes",
 ]

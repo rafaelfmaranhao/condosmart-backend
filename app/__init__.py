@@ -1,8 +1,7 @@
 from flask import Flask
 from config import config_by_name
 from app.extensions import db, migrate, jwt, cors, mail
-from app.routes.aviso_routes import aviso_bp
-from app.routes.enquete_routes import enquete_bp
+
 def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(config_name))
@@ -19,12 +18,13 @@ def create_app(config_name="development"):
     from app.routes.condominio_routes import condominio_bp
     from app.routes.unidade_routes import unidade_bp
     from app.routes.financeiro_routes import financeiro_bp
+    from app.routes.comunicacao_routes import comunicacao_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
-    app.register_blueprint(enquete_bp, url_prefix="/enquetes")
-    app.register_blueprint(aviso_bp, url_prefix="/aviso")
     app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
+    app.register_blueprint(comunicacao_bp, url_prefix="/comunicacao")
+    app.register_blueprint(comunicacao_bp, url_prefix="", name="comunicacao_direta")
 
     return app
