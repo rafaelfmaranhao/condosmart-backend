@@ -7,5 +7,5 @@ from flask_mail import Mail
 db = SQLAlchemy()
 migrate = Migrate()
 jwt = JWTManager()
-cors = CORS()
+cors = CORS(origins=["https://condosmartsys.vercel.app"])
 mail = Mail()
