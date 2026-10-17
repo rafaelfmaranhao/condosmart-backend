@@ -4,7 +4,7 @@ from app.extensions import db, migrate, jwt, cors, mail
 
 def create_app(config_name="development"):
     app = Flask(__name__)
-    app.config.from_object(config_by_name.get(config_name))
+    app.config.from_object(config_by_name.get(config_name or "production", config_by_name["production"]))
 
     db.init_app(app)
     migrate.init_app(app, db)
