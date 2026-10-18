@@ -37,6 +37,7 @@ __pycache__/
 # ==========================================
 *.log
 *.tmp
+requirements-copy.txt
 
 # ==========================================
 # Testes e Cobertura de Código

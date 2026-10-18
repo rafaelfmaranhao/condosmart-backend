@@ -1,3 +1,4 @@
+import os
 from flask import Flask
 from config import config_by_name
 from app.extensions import db, migrate, jwt, cors, mail
@@ -9,7 +10,13 @@ def create_app(config_name="development"):
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
-    cors.init_app(app)
+    cors.init_app(
+        app, 
+        resources={r"/*": {"origins": app.config.get("CORS_ORIGINS")}},
+        allow_headers=["Content-Type", "Authorization"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        supports_credentials=True
+    )
     mail.init_app(app)
 
     from app import models
