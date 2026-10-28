@@ -62,5 +62,7 @@ def dashboard(condominio_id):
     try:
         resumo = DashboardService.obter_resumo(cond_uuid, usuario_id)
         return jsonify(resumo), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except ValueError as e:
         return jsonify({"erro": str(e)}), 404

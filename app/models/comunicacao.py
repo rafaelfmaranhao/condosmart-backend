@@ -1,9 +1,7 @@
-from time import timezone
 from sqlalchemy import UniqueConstraint
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timezone
 from sqlalchemy import String, Text, DateTime, ForeignKey, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
@@ -14,10 +12,10 @@ class Aviso(db.Model):
 
     __tablename__ = 'avisos'
 
-    id:Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    titulo: Mapped[str] = mapped_column(String(150), nullable= False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
     conteudo: Mapped[str] = mapped_column(Text, nullable=False)
-    prioridade: Mapped[str] = mapped_column(String(20), default= 'normal')
+    prioridade: Mapped[str] = mapped_column(String(20), default='normal')
     condominio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('condominios.id'), nullable=False)
     usuario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('usuarios.id'), nullable=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -37,7 +35,7 @@ class Enquete(db.Model):
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     encerra_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    opcoes: Mapped[List['OpcaoEnquete']] = relationship (
+    opcoes: Mapped[List['OpcaoEnquete']] = relationship(
         back_populates='enquete', cascade='all, delete-orphan'
     )
     votos: Mapped[List['VotosEnquetes']] = relationship(
@@ -66,11 +64,10 @@ class VotosEnquetes(db.Model):
 
     __tablename__ = 'votos_enquetes'
 
-
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     enquete_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('enquete.id'), nullable=False)
     opcao_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('opcoes_enquete.id'), nullable=False)
-    votado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    votado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     usuario_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey('usuarios.id'), nullable=False)
     enquete: Mapped['Enquete'] = relationship(back_populates='votos')
     opcao: Mapped['OpcaoEnquete'] = relationship(back_populates='votos')

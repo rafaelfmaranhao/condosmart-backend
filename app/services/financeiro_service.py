@@ -8,6 +8,7 @@ from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.usuario import Usuario
 from app.extensions import db
+from app.services.permissao_service import PermissaoService
 
 
 CATEGORIAS_PADRAO = [
@@ -31,37 +32,11 @@ class FinanceiroService:
 
     @staticmethod
     def _validar_sindico(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
-        stmt = db.select(VinculoCondominio).where(
-            VinculoCondominio.usuario_id == usuario_id,
-            VinculoCondominio.condominio_id == condominio_id,
-            VinculoCondominio.papel == "sindico",
-            VinculoCondominio.ativo.is_(True),
-        )
-        if not db.session.scalar(stmt):
-            raise PermissionError("Apenas o síndico deste condomínio pode realizar esta operação.")
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
     @staticmethod
     def _validar_acesso_condominio(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
-        stmt_cond = db.select(VinculoCondominio).where(
-            VinculoCondominio.usuario_id == usuario_id,
-            VinculoCondominio.condominio_id == condominio_id,
-            VinculoCondominio.ativo.is_(True),
-        )
-        if db.session.scalar(stmt_cond):
-            return
-
-        stmt_unid = (
-            db.select(VinculoUnidade)
-            .join(Unidade, Unidade.id == VinculoUnidade.unidade_id)
-            .join(Bloco, Bloco.id == Unidade.bloco_id)
-            .where(
-                VinculoUnidade.usuario_id == usuario_id,
-                Bloco.condominio_id == condominio_id,
-                VinculoUnidade.ativo.is_(True),
-            )
-        )
-        if not db.session.scalar(stmt_unid):
-            raise PermissionError("Você não tem permissão para acessar os dados financeiros deste condomínio.")
+        PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
 
     @staticmethod
     def inicializar_categorias_se_vazio():

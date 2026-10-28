@@ -5,6 +5,7 @@ from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.financeiro import Cobranca
 from app.models.usuario import Usuario
 from app.extensions import db
+from app.services.permissao_service import PermissaoService
 
 
 class DashboardService:
@@ -12,6 +13,7 @@ class DashboardService:
     @staticmethod
     def obter_resumo(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
         """Retorna métricas consolidadas do condomínio para o dashboard."""
+        PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
 
         # Dados do condomínio
         condominio = db.session.get(Condominio, condominio_id)

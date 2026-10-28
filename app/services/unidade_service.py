@@ -1,24 +1,19 @@
 import uuid
+import secrets
+from typing import Optional
+from werkzeug.security import generate_password_hash
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.usuario import Usuario
 from app.extensions import db
+from app.services.permissao_service import PermissaoService
 
 
 class UnidadeService:
 
     @staticmethod
     def _validar_sindico(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
-        stmt = db.select(VinculoCondominio).where(
-            VinculoCondominio.usuario_id == usuario_id,
-            VinculoCondominio.condominio_id == condominio_id,
-            VinculoCondominio.papel == "sindico",
-            VinculoCondominio.ativo.is_(True),
-        )
-        vinculo = db.session.scalar(stmt)
-        if not vinculo:
-            raise PermissionError("Apenas o síndico pode gerenciar este condomínio.")
-
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
     @staticmethod
     def listar_blocos(condominio_id: uuid.UUID):
@@ -31,7 +26,7 @@ class UnidadeService:
 
     @staticmethod
     def criar_bloco(usuario_id: uuid.UUID, condominio_id: uuid.UUID, nome: str) -> Bloco:
-        UnidadeService._validar_sindico(usuario_id, condominio_id)
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
         # Verifica duplicata
         stmt = db.select(Bloco).where(
@@ -46,11 +41,10 @@ class UnidadeService:
         db.session.commit()
         return bloco
 
-
     @staticmethod
     def criar_unidade(usuario_id: uuid.UUID, condominio_id: uuid.UUID,
                       bloco_id: uuid.UUID, numero: str) -> Unidade:
-        UnidadeService._validar_sindico(usuario_id, condominio_id)
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
         # Verifica se o bloco pertence ao condomínio
         bloco = db.session.get(Bloco, bloco_id)
@@ -70,12 +64,11 @@ class UnidadeService:
         db.session.commit()
         return unidade
 
-
     @staticmethod
     def vincular_usuario(usuario_id: uuid.UUID, condominio_id: uuid.UUID,
                          unidade_id: uuid.UUID, email: str,
                          tipo_vinculo: str, nome: str = None) -> VinculoUnidade:
-        UnidadeService._validar_sindico(usuario_id, condominio_id)
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
         # Verifica se a unidade pertence ao condomínio
         stmt = (
@@ -97,11 +90,12 @@ class UnidadeService:
         if not morador:
             if not nome:
                 raise ValueError("Usuário não cadastrado. Informe o nome para criar o convite.")
-            from werkzeug.security import generate_password_hash
+
+            senha_temp = secrets.token_urlsafe(24)
             morador = Usuario(
                 nome=nome,
                 email=email,
-                senha_hash=generate_password_hash("convite_temp"),
+                senha_hash=generate_password_hash(senha_temp),
             )
             db.session.add(morador)
             db.session.flush()
@@ -128,7 +122,7 @@ class UnidadeService:
     @staticmethod
     def remover_vinculo(usuario_id: uuid.UUID, condominio_id: uuid.UUID,
                         vinculo_id: uuid.UUID):
-        UnidadeService._validar_sindico(usuario_id, condominio_id)
+        PermissaoService.validar_sindico(usuario_id, condominio_id)
 
         vinculo = db.session.get(VinculoUnidade, vinculo_id)
         if not vinculo:
@@ -149,10 +143,12 @@ class UnidadeService:
         vinculo.ativo = False
         db.session.commit()
 
-
     @staticmethod
-    def obter_estrutura(condominio_id: uuid.UUID):
+    def obter_estrutura(condominio_id: uuid.UUID, usuario_id: Optional[uuid.UUID] = None):
         """Retorna blocos → unidades → moradores ativos do condomínio."""
+        if usuario_id:
+            PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
+
         stmt = (
             db.select(Bloco)
             .where(Bloco.condominio_id == condominio_id)

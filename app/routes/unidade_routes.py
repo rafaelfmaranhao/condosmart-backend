@@ -9,13 +9,21 @@ unidade_bp = Blueprint("unidades", __name__)
 @unidade_bp.route("/<condominio_id>/estrutura", methods=["GET"])
 @jwt_required()
 def obter_estrutura(condominio_id):
+    identidade_jwt = get_jwt_identity()
+    usuario_id = uuid.UUID(identidade_jwt)
+
     try:
         cond_uuid = uuid.UUID(condominio_id)
     except ValueError:
         return jsonify({"erro": "ID do condomínio inválido."}), 400
 
-    estrutura = UnidadeService.obter_estrutura(cond_uuid)
-    return jsonify(estrutura), 200
+    try:
+        estrutura = UnidadeService.obter_estrutura(cond_uuid, usuario_id)
+        return jsonify(estrutura), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 404
 
 
 @unidade_bp.route("/<condominio_id>/blocos", methods=["POST"])

@@ -33,6 +33,10 @@ def cadastrar_aviso():
             'prioridade': aviso.prioridade,
             'criado_em': aviso.criado_em.isoformat() if aviso.criado_em else None
         }), 201
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -42,8 +46,11 @@ def cadastrar_aviso():
 @jwt_required()
 def listar_avisos(condominio_id):
     try:
+        identidade_jwt = get_jwt_identity()
+        usuario_id = uuid.UUID(identidade_jwt)
         condo_uuid = uuid.UUID(condominio_id)
-        avisos = AvisoService.listar(condo_uuid)
+
+        avisos = AvisoService.listar(condo_uuid, usuario_id=usuario_id)
         
         return jsonify([{
             "id": str(a.id),
@@ -54,6 +61,10 @@ def listar_avisos(condominio_id):
             "usuario_id": str(a.usuario_id),
             "criado_em": a.criado_em.isoformat() if a.criado_em else None
         } for a in avisos]), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({"erro": str(e)}), 400
 
@@ -70,6 +81,8 @@ def deletar_aviso(aviso_id):
         if not sucesso:
             return jsonify({'erro': 'Aviso não encontrado.'}), 404
         return jsonify({'mensagem': 'Aviso deletado com sucesso!'}), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -78,19 +91,25 @@ def deletar_aviso(aviso_id):
 @comunicacao_bp.route('/avisos/editar/<uuid:aviso_id>', methods=['PUT'])
 @jwt_required()
 def editar_aviso(aviso_id):
+    identidade_jwt = get_jwt_identity()
+    usuario_id = uuid.UUID(identidade_jwt)
     dados = request.get_json() or {}
     titulo = dados.get('titulo')
     conteudo = dados.get('conteudo')
     prioridade = dados.get('prioridade', 'normal')
 
     try:
-        aviso_atualizado = AvisoService.atalizar(aviso_id, titulo, conteudo, prioridade)
+        aviso_atualizado = AvisoService.atualizar(aviso_id, usuario_id, titulo, conteudo, prioridade)
         return jsonify({
             'id': str(aviso_atualizado.id),
             'titulo': aviso_atualizado.titulo,
             'conteudo': aviso_atualizado.conteudo,
             'prioridade': aviso_atualizado.prioridade
         }), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 404
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -131,6 +150,10 @@ def cadastrar_enquete():
             'criado_em': enquete.criada_em.isoformat() if enquete.criada_em else None,
             'opcoes': [{'id': str(o.id), 'texto': o.texto} for o in enquete.opcoes]
         }), 201
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -143,7 +166,7 @@ def listar_enquetes(condominio_id):
         identidade_jwt = get_jwt_identity()
         usuario_id = uuid.UUID(identidade_jwt)
         condo_uuid = uuid.UUID(condominio_id)
-        enquetes = EnqueteService.listar(condo_uuid)
+        enquetes = EnqueteService.listar(condo_uuid, usuario_id=usuario_id)
         agora = datetime.now(timezone.utc)
 
         resultado = []
@@ -175,6 +198,10 @@ def listar_enquetes(condominio_id):
             })
 
         return jsonify(resultado), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -201,6 +228,10 @@ def votar_enquete():
             'mensagem': 'Voto registrado com sucesso!',
             'voto': str(voto.id)
         }), 201
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
 
@@ -217,5 +248,9 @@ def deletar_enquete(enquete_id):
         if not sucesso:
             return jsonify({'erro': 'Enquete não encontrada ou sem permissão.'}), 404
         return jsonify({'mensagem': 'Enquete deletada com sucesso!'}), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 404
     except Exception as e:
         return jsonify({'erro': str(e)}), 400
