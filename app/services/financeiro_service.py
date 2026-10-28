@@ -5,7 +5,7 @@ from typing import Optional, List
 from sqlalchemy import extract, func
 from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receita
 from app.models.condominio import Condominio, Bloco, Unidade
-from app.models.vinculo import VinculoUnidade
+from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.usuario import Usuario
 from app.extensions import db
 
@@ -28,6 +28,40 @@ CATEGORIAS_PADRAO = [
 
 
 class FinanceiroService:
+
+    @staticmethod
+    def _validar_sindico(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
+        stmt = db.select(VinculoCondominio).where(
+            VinculoCondominio.usuario_id == usuario_id,
+            VinculoCondominio.condominio_id == condominio_id,
+            VinculoCondominio.papel == "sindico",
+            VinculoCondominio.ativo.is_(True),
+        )
+        if not db.session.scalar(stmt):
+            raise PermissionError("Apenas o síndico deste condomínio pode realizar esta operação.")
+
+    @staticmethod
+    def _validar_acesso_condominio(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
+        stmt_cond = db.select(VinculoCondominio).where(
+            VinculoCondominio.usuario_id == usuario_id,
+            VinculoCondominio.condominio_id == condominio_id,
+            VinculoCondominio.ativo.is_(True),
+        )
+        if db.session.scalar(stmt_cond):
+            return
+
+        stmt_unid = (
+            db.select(VinculoUnidade)
+            .join(Unidade, Unidade.id == VinculoUnidade.unidade_id)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(
+                VinculoUnidade.usuario_id == usuario_id,
+                Bloco.condominio_id == condominio_id,
+                VinculoUnidade.ativo.is_(True),
+            )
+        )
+        if not db.session.scalar(stmt_unid):
+            raise PermissionError("Você não tem permissão para acessar os dados financeiros deste condomínio.")
 
     @staticmethod
     def inicializar_categorias_se_vazio():
@@ -68,8 +102,15 @@ class FinanceiroService:
         return categoria
 
     @staticmethod
-    def obter_resumo(condominio_id: uuid.UUID, mes: Optional[int] = None, ano: Optional[int] = None):
+    def obter_resumo(
+        condominio_id: uuid.UUID,
+        mes: Optional[int] = None,
+        ano: Optional[int] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ):
         """Calcula o resumo financeiro (receitas, despesas, saldo e inadimplência)."""
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
         hoje = date.today()
         mes_atual = mes if mes is not None else hoje.month
         ano_atual = ano if ano is not None else hoje.year
@@ -185,8 +226,11 @@ class FinanceiroService:
         condominio_id: uuid.UUID,
         mes: Optional[int] = None,
         ano: Optional[int] = None,
-        status: Optional[str] = None
+        status: Optional[str] = None,
+        usuario_id: Optional[uuid.UUID] = None
     ):
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
         stmt = (
             db.select(Despesa)
             .where(Despesa.condominio_id == condominio_id)
@@ -212,8 +256,11 @@ class FinanceiroService:
         descricao: str,
         valor: Decimal,
         data_vencimento: date,
-        data_pagamento: Optional[date] = None
+        data_pagamento: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
     ) -> Despesa:
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, condominio_id)
         condominio = db.session.get(Condominio, condominio_id)
         if not condominio:
             raise ValueError("Condomínio não encontrado.")
@@ -238,10 +285,16 @@ class FinanceiroService:
         return despesa
 
     @staticmethod
-    def registrar_pagamento_despesa(despesa_id: uuid.UUID, data_pagamento: Optional[date] = None) -> Despesa:
+    def registrar_pagamento_despesa(
+        despesa_id: uuid.UUID,
+        data_pagamento: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> Despesa:
         despesa = db.session.get(Despesa, despesa_id)
         if not despesa:
             raise ValueError("Despesa não encontrada.")
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, despesa.condominio_id)
 
         despesa.data_pagamento = data_pagamento or date.today()
         db.session.commit()
@@ -252,8 +305,11 @@ class FinanceiroService:
         condominio_id: uuid.UUID,
         mes: Optional[int] = None,
         ano: Optional[int] = None,
-        status: Optional[str] = None
+        status: Optional[str] = None,
+        usuario_id: Optional[uuid.UUID] = None
     ):
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
         stmt = (
             db.select(Cobranca)
             .join(Unidade, Unidade.id == Cobranca.unidade_id)
@@ -301,11 +357,14 @@ class FinanceiroService:
         unidade_id: uuid.UUID,
         categoria_id: uuid.UUID,
         valor: Decimal,
-        data_vencimento: date
+        data_vencimento: date,
+        usuario_id: Optional[uuid.UUID] = None
     ) -> Cobranca:
         unidade = db.session.get(Unidade, unidade_id)
         if not unidade:
             raise ValueError("Unidade não encontrada.")
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, unidade.bloco.condominio_id)
 
         categoria = db.session.get(CategoriaFinanceira, categoria_id)
         if not categoria:
@@ -326,10 +385,99 @@ class FinanceiroService:
         return cobranca
 
     @staticmethod
-    def registrar_pagamento_cobranca(cobranca_id: uuid.UUID, data_pagamento: Optional[date] = None) -> Cobranca:
+    def gerar_cobrancas_lote(
+        condominio_id: uuid.UUID,
+        categoria_id: uuid.UUID,
+        valor: Decimal,
+        data_vencimento: date,
+        escopo: str = "todas",
+        bloco_id: Optional[uuid.UUID] = None,
+        ignorar_duplicadas: bool = True,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> dict:
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, condominio_id)
+        condominio = db.session.get(Condominio, condominio_id)
+        if not condominio:
+            raise ValueError("Condomínio não encontrado.")
+
+        categoria = db.session.get(CategoriaFinanceira, categoria_id)
+        if not categoria:
+            raise ValueError("Categoria financeira não encontrada.")
+
+        if valor <= 0:
+            raise ValueError("O valor da cobrança deve ser maior que zero.")
+
+        stmt_unidades = (
+            db.select(Unidade)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(Bloco.condominio_id == condominio_id)
+        )
+
+        if bloco_id:
+            stmt_unidades = stmt_unidades.where(Unidade.bloco_id == bloco_id)
+
+        unidades = list(db.session.scalars(stmt_unidades).all())
+        if not unidades:
+            raise ValueError("Nenhuma unidade encontrada para os critérios selecionados.")
+
+        if escopo == "ocupadas":
+            unidades_filtradas = []
+            for u in unidades:
+                tem_vinculo_ativo = any(v.ativo for v in u.vinculos)
+                if tem_vinculo_ativo:
+                    unidades_filtradas.append(u)
+            unidades = unidades_filtradas
+            if not unidades:
+                raise ValueError("Nenhuma unidade ocupada encontrada neste condomínio/bloco.")
+
+        hoje = date.today()
+        status_inicial = "atrasado" if data_vencimento < hoje else "pendente"
+
+        criadas = 0
+        ignoradas = 0
+
+        for u in unidades:
+            if ignorar_duplicadas:
+                stmt_existente = db.select(Cobranca).where(
+                    Cobranca.unidade_id == u.id,
+                    Cobranca.categoria_id == categoria_id,
+                    extract("month", Cobranca.data_vencimento) == data_vencimento.month,
+                    extract("year", Cobranca.data_vencimento) == data_vencimento.year,
+                    Cobranca.status != "cancelado"
+                )
+                if db.session.scalar(stmt_existente):
+                    ignoradas += 1
+                    continue
+
+            nova_cobranca = Cobranca(
+                unidade_id=u.id,
+                categoria_id=categoria_id,
+                valor=valor,
+                data_vencimento=data_vencimento,
+                status=status_inicial
+            )
+            db.session.add(nova_cobranca)
+            criadas += 1
+
+        db.session.commit()
+        return {
+            "criadas": criadas,
+            "ignoradas": ignoradas,
+            "total_unidades": len(unidades)
+        }
+
+    @staticmethod
+    def registrar_pagamento_cobranca(
+        cobranca_id: uuid.UUID,
+        data_pagamento: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> Cobranca:
         cobranca = db.session.get(Cobranca, cobranca_id)
         if not cobranca:
             raise ValueError("Cobrança não encontrada.")
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, cobranca.unidade.bloco.condominio_id)
 
         cobranca.status = "pago"
         cobranca.data_pagamento = data_pagamento or date.today()
@@ -342,8 +490,11 @@ class FinanceiroService:
         descricao: str,
         valor: Decimal,
         data_recebimento: date,
-        categoria_id: Optional[uuid.UUID] = None
+        categoria_id: Optional[uuid.UUID] = None,
+        usuario_id: Optional[uuid.UUID] = None
     ) -> Receita:
+        if usuario_id:
+            FinanceiroService._validar_sindico(usuario_id, condominio_id)
         condominio = db.session.get(Condominio, condominio_id)
         if not condominio:
             raise ValueError("Condomínio não encontrado.")
@@ -371,8 +522,11 @@ class FinanceiroService:
     def listar_receitas(
         condominio_id: uuid.UUID,
         mes: Optional[int] = None,
-        ano: Optional[int] = None
+        ano: Optional[int] = None,
+        usuario_id: Optional[uuid.UUID] = None
     ) -> List[Receita]:
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
         stmt = db.select(Receita).where(Receita.condominio_id == condominio_id)
         if mes is not None:
             stmt = stmt.where(extract("month", Receita.data_recebimento) == mes)

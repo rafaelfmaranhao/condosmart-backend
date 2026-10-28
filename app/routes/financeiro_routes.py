@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, date
 from decimal import Decimal
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.services.financeiro_service import FinanceiroService
 
 financeiro_bp = Blueprint("financeiro", __name__)
@@ -44,6 +44,7 @@ def criar_categoria():
 @financeiro_bp.route("/condominio/<condominio_id>/resumo", methods=["GET"])
 @jwt_required()
 def obter_resumo(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         condo_uuid = uuid.UUID(condominio_id)
     except ValueError:
@@ -53,8 +54,15 @@ def obter_resumo(condominio_id):
     ano = request.args.get("ano", type=int)
 
     try:
-        resumo = FinanceiroService.obter_resumo(condominio_id=condo_uuid, mes=mes, ano=ano)
+        resumo = FinanceiroService.obter_resumo(
+            condominio_id=condo_uuid,
+            mes=mes,
+            ano=ano,
+            usuario_id=usuario_id
+        )
         return jsonify(resumo), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except ValueError as e:
         return jsonify({"erro": str(e)}), 404
 
@@ -62,6 +70,7 @@ def obter_resumo(condominio_id):
 @financeiro_bp.route("/condominio/<condominio_id>/despesas", methods=["GET"])
 @jwt_required()
 def listar_despesas(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         condo_uuid = uuid.UUID(condominio_id)
     except ValueError:
@@ -71,12 +80,16 @@ def listar_despesas(condominio_id):
     ano = request.args.get("ano", type=int)
     status = request.args.get("status")
 
-    despesas = FinanceiroService.listar_despesas(
-        condominio_id=condo_uuid,
-        mes=mes,
-        ano=ano,
-        status=status
-    )
+    try:
+        despesas = FinanceiroService.listar_despesas(
+            condominio_id=condo_uuid,
+            mes=mes,
+            ano=ano,
+            status=status,
+            usuario_id=usuario_id
+        )
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
 
     return jsonify([{
         "id": str(d.id),
@@ -94,6 +107,7 @@ def listar_despesas(condominio_id):
 @financeiro_bp.route("/despesas", methods=["POST"])
 @jwt_required()
 def cadastrar_despesa():
+    usuario_id = uuid.UUID(get_jwt_identity())
     data = request.get_json() or {}
     for campo in ["condominio_id", "categoria_id", "descricao", "valor", "data_vencimento"]:
         if not data.get(campo):
@@ -115,7 +129,8 @@ def cadastrar_despesa():
             descricao=data["descricao"],
             valor=valor,
             data_vencimento=vencimento,
-            data_pagamento=pagamento
+            data_pagamento=pagamento,
+            usuario_id=usuario_id
         )
 
         return jsonify({
@@ -127,6 +142,8 @@ def cadastrar_despesa():
             "mensagem": "Despesa lançada com sucesso!"
         }), 201
 
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except (ValueError, TypeError) as e:
         return jsonify({"erro": str(e)}), 400
 
@@ -134,6 +151,7 @@ def cadastrar_despesa():
 @financeiro_bp.route("/despesas/<despesa_id>/pagar", methods=["PATCH"])
 @jwt_required()
 def pagar_despesa(despesa_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         despesa_uuid = uuid.UUID(despesa_id)
     except ValueError:
@@ -150,7 +168,8 @@ def pagar_despesa(despesa_id):
     try:
         despesa = FinanceiroService.registrar_pagamento_despesa(
             despesa_id=despesa_uuid,
-            data_pagamento=data_pagamento
+            data_pagamento=data_pagamento,
+            usuario_id=usuario_id
         )
         return jsonify({
             "id": str(despesa.id),
@@ -159,6 +178,8 @@ def pagar_despesa(despesa_id):
             "status": "pago",
             "mensagem": "Pagamento da despesa registrado com sucesso."
         }), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except ValueError as e:
         return jsonify({"erro": str(e)}), 404
 
@@ -166,6 +187,7 @@ def pagar_despesa(despesa_id):
 @financeiro_bp.route("/condominio/<condominio_id>/cobrancas", methods=["GET"])
 @jwt_required()
 def listar_cobrancas(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         condo_uuid = uuid.UUID(condominio_id)
     except ValueError:
@@ -175,12 +197,16 @@ def listar_cobrancas(condominio_id):
     ano = request.args.get("ano", type=int)
     status = request.args.get("status")
 
-    cobrancas = FinanceiroService.listar_cobrancas(
-        condominio_id=condo_uuid,
-        mes=mes,
-        ano=ano,
-        status=status
-    )
+    try:
+        cobrancas = FinanceiroService.listar_cobrancas(
+            condominio_id=condo_uuid,
+            mes=mes,
+            ano=ano,
+            status=status,
+            usuario_id=usuario_id
+        )
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
 
     resultado = []
     for c in cobrancas:
@@ -213,6 +239,7 @@ def listar_cobrancas(condominio_id):
 @financeiro_bp.route("/cobrancas", methods=["POST"])
 @jwt_required()
 def cadastrar_cobranca():
+    usuario_id = uuid.UUID(get_jwt_identity())
     data = request.get_json() or {}
     for campo in ["unidade_id", "categoria_id", "valor", "data_vencimento"]:
         if not data.get(campo):
@@ -228,7 +255,8 @@ def cadastrar_cobranca():
             unidade_id=unidade_uuid,
             categoria_id=cat_uuid,
             valor=valor,
-            data_vencimento=vencimento
+            data_vencimento=vencimento,
+            usuario_id=usuario_id
         )
 
         return jsonify({
@@ -239,6 +267,48 @@ def cadastrar_cobranca():
             "mensagem": "Cobrança gerada com sucesso!"
         }), 201
 
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except (ValueError, TypeError) as e:
+        return jsonify({"erro": str(e)}), 400
+
+
+@financeiro_bp.route("/condominio/<condominio_id>/cobrancas/lote", methods=["POST"])
+@jwt_required()
+def gerar_cobrancas_lote(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
+    data = request.get_json() or {}
+    for campo in ["categoria_id", "valor", "data_vencimento"]:
+        if not data.get(campo):
+            return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
+
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+        cat_uuid = uuid.UUID(data["categoria_id"])
+        valor = Decimal(str(data["valor"]))
+        vencimento = datetime.strptime(data["data_vencimento"], "%Y-%m-%d").date()
+        escopo = data.get("escopo", "todas")
+        bloco_uuid = uuid.UUID(data["bloco_id"]) if data.get("bloco_id") else None
+        ignorar_duplicadas = bool(data.get("ignorar_duplicadas", True))
+
+        resultado = FinanceiroService.gerar_cobrancas_lote(
+            condominio_id=condo_uuid,
+            categoria_id=cat_uuid,
+            valor=valor,
+            data_vencimento=vencimento,
+            escopo=escopo,
+            bloco_id=bloco_uuid,
+            ignorar_duplicadas=ignorar_duplicadas,
+            usuario_id=usuario_id
+        )
+
+        return jsonify({
+            **resultado,
+            "mensagem": f"{resultado['criadas']} cobrança(s) gerada(s) com sucesso!"
+        }), 201
+
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except (ValueError, TypeError) as e:
         return jsonify({"erro": str(e)}), 400
 
@@ -246,6 +316,7 @@ def cadastrar_cobranca():
 @financeiro_bp.route("/cobrancas/<cobranca_id>/pagar", methods=["PATCH"])
 @jwt_required()
 def pagar_cobranca(cobranca_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         cobranca_uuid = uuid.UUID(cobranca_id)
     except ValueError:
@@ -262,7 +333,8 @@ def pagar_cobranca(cobranca_id):
     try:
         cobranca = FinanceiroService.registrar_pagamento_cobranca(
             cobranca_id=cobranca_uuid,
-            data_pagamento=data_pagamento
+            data_pagamento=data_pagamento,
+            usuario_id=usuario_id
         )
         return jsonify({
             "id": str(cobranca.id),
@@ -270,6 +342,8 @@ def pagar_cobranca(cobranca_id):
             "status": cobranca.status,
             "mensagem": "Pagamento da cobrança registrado com sucesso."
         }), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except ValueError as e:
         return jsonify({"erro": str(e)}), 404
 
@@ -277,6 +351,7 @@ def pagar_cobranca(cobranca_id):
 @financeiro_bp.route("/receitas", methods=["POST"])
 @jwt_required()
 def cadastrar_receita():
+    usuario_id = uuid.UUID(get_jwt_identity())
     data = request.get_json() or {}
     for campo in ["condominio_id", "descricao", "valor", "data_recebimento"]:
         if not data.get(campo):
@@ -293,7 +368,8 @@ def cadastrar_receita():
             categoria_id=cat_uuid,
             descricao=data["descricao"],
             valor=valor,
-            data_recebimento=data_rec
+            data_recebimento=data_rec,
+            usuario_id=usuario_id
         )
 
         return jsonify({
@@ -304,6 +380,8 @@ def cadastrar_receita():
             "mensagem": "Saldo adicionado ao caixa com sucesso!"
         }), 201
 
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
     except (ValueError, TypeError) as e:
         return jsonify({"erro": str(e)}), 400
 
@@ -311,6 +389,7 @@ def cadastrar_receita():
 @financeiro_bp.route("/condominio/<condominio_id>/receitas", methods=["GET"])
 @jwt_required()
 def listar_receitas(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
     try:
         condo_uuid = uuid.UUID(condominio_id)
     except ValueError:
@@ -319,11 +398,15 @@ def listar_receitas(condominio_id):
     mes = request.args.get("mes", type=int)
     ano = request.args.get("ano", type=int)
 
-    receitas = FinanceiroService.listar_receitas(
-        condominio_id=condo_uuid,
-        mes=mes,
-        ano=ano
-    )
+    try:
+        receitas = FinanceiroService.listar_receitas(
+            condominio_id=condo_uuid,
+            mes=mes,
+            ano=ano,
+            usuario_id=usuario_id
+        )
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
 
     return jsonify([{
         "id": str(r.id),
@@ -334,4 +417,3 @@ def listar_receitas(condominio_id):
         "valor": float(r.valor),
         "data_recebimento": r.data_recebimento.isoformat()
     } for r in receitas]), 200
-
