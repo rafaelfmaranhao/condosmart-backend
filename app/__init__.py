@@ -11,7 +11,7 @@ def create_app(config_name="development"):
     migrate.init_app(app, db)
     jwt.init_app(app)
     cors.init_app(
-        app, 
+        app,
         resources={r"/*": {"origins": app.config.get("CORS_ORIGINS")}},
         allow_headers=["Content-Type", "Authorization"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

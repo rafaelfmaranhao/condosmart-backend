@@ -2,6 +2,7 @@ import uuid
 import secrets
 from typing import Optional
 from werkzeug.security import generate_password_hash
+from sqlalchemy.orm import selectinload, joinedload
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.usuario import Usuario
@@ -152,6 +153,11 @@ class UnidadeService:
         stmt = (
             db.select(Bloco)
             .where(Bloco.condominio_id == condominio_id)
+            .options(
+                selectinload(Bloco.unidades)
+                .selectinload(Unidade.vinculos.and_(VinculoUnidade.ativo.is_(True)))
+                .joinedload(VinculoUnidade.usuario)
+            )
             .order_by(Bloco.nome)
         )
         blocos = db.session.scalars(stmt).all()
@@ -160,16 +166,6 @@ class UnidadeService:
         for bloco in blocos:
             unidades_json = []
             for unidade in sorted(bloco.unidades, key=lambda u: u.numero):
-                # Moradores ativos da unidade
-                stmt_moradores = (
-                    db.select(VinculoUnidade)
-                    .where(
-                        VinculoUnidade.unidade_id == unidade.id,
-                        VinculoUnidade.ativo.is_(True),
-                    )
-                )
-                vinculos = db.session.scalars(stmt_moradores).all()
-
                 moradores_json = [{
                     "vinculo_id": str(v.id),
                     "usuario_id": str(v.usuario_id),
@@ -177,7 +173,7 @@ class UnidadeService:
                     "email": v.usuario.email,
                     "telefone": v.usuario.telefone,
                     "tipo_vinculo": v.tipo_vinculo,
-                } for v in vinculos]
+                } for v in unidade.vinculos]
 
                 unidades_json.append({
                     "id": str(unidade.id),

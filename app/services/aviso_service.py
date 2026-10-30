@@ -68,6 +68,3 @@ class AvisoService:
         aviso.prioridade = prioridade
         db.session.commit()
         return aviso
-
-    # Alias para compatibilidade caso haja chamadas com typo antigo
-    atalizar = atualizar
