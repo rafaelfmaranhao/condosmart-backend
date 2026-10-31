@@ -1,10 +1,11 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 from sqlalchemy import select
 from app.extensions import db
 from app.models.comunicacao import Enquete, OpcaoEnquete, VotosEnquetes
 from app.services.permissao_service import PermissaoService
+from app.utils.data_hora import normalizar_entrada_para_utc
 
 
 class EnqueteService:
@@ -18,7 +19,7 @@ class EnqueteService:
             condominio_id=condominio_id,
             usuario_id=usuario_id, 
             pergunta=pergunta.strip(),
-            encerra_em=encerra_em
+            encerra_em=normalizar_entrada_para_utc(encerra_em)
         )
 
         for texto in opcoes_texto:
@@ -53,11 +54,7 @@ class EnqueteService:
         PermissaoService.validar_acesso_condominio(usuario_id, enquete.condominio_id)
 
         # 2. Valida expiração da enquete com suporte seguro a timezone
-        agora = datetime.now(timezone.utc)
-        encerra_em_dt = enquete.encerra_em
-        if encerra_em_dt and encerra_em_dt.tzinfo is None:
-            encerra_em_dt = encerra_em_dt.replace(tzinfo=timezone.utc)
-        if encerra_em_dt and encerra_em_dt < agora: 
+        if enquete.esta_encerrada:
             raise ValueError('Esta enquete já foi encerrada e não aceita mais votos.')
 
         # 3. Valida se a opção pertence a esta enquete

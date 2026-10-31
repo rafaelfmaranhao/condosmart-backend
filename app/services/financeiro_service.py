@@ -9,6 +9,7 @@ from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.usuario import Usuario
 from app.extensions import db
 from app.services.permissao_service import PermissaoService
+from app.utils.data_hora import hoje_local
 
 
 CATEGORIAS_PADRAO = [
@@ -86,7 +87,7 @@ class FinanceiroService:
         """Calcula o resumo financeiro (receitas, despesas, saldo e inadimplência)."""
         if usuario_id:
             FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
-        hoje = date.today()
+        hoje = hoje_local()
         mes_atual = mes if mes is not None else hoje.month
         ano_atual = ano if ano is not None else hoje.year
 
@@ -271,7 +272,7 @@ class FinanceiroService:
         if usuario_id:
             FinanceiroService._validar_sindico(usuario_id, despesa.condominio_id)
 
-        despesa.data_pagamento = data_pagamento or date.today()
+        despesa.data_pagamento = data_pagamento or hoje_local()
         db.session.commit()
         return despesa
 
@@ -297,7 +298,7 @@ class FinanceiroService:
         if ano is not None:
             stmt = stmt.where(extract("year", Cobranca.data_vencimento) == ano)
 
-        hoje = date.today()
+        hoje = hoje_local()
 
         if status:
             if status == "pago":
@@ -406,7 +407,7 @@ class FinanceiroService:
             if not unidades:
                 raise ValueError("Nenhuma unidade ocupada encontrada neste condomínio/bloco.")
 
-        hoje = date.today()
+        hoje = hoje_local()
         status_inicial = "atrasado" if data_vencimento < hoje else "pendente"
 
         criadas = 0
@@ -455,7 +456,7 @@ class FinanceiroService:
             FinanceiroService._validar_sindico(usuario_id, cobranca.unidade.bloco.condominio_id)
 
         cobranca.status = "pago"
-        cobranca.data_pagamento = data_pagamento or date.today()
+        cobranca.data_pagamento = data_pagamento or hoje_local()
         db.session.commit()
         return cobranca
 

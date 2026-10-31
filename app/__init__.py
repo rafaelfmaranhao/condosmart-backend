@@ -26,6 +26,7 @@ def create_app(config_name="development"):
     from app.routes.unidade_routes import unidade_bp
     from app.routes.financeiro_routes import financeiro_bp
     from app.routes.comunicacao_routes import comunicacao_bp
+    from app.routes.reserva_routes import reserva_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
@@ -33,5 +34,6 @@ def create_app(config_name="development"):
     app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
     app.register_blueprint(comunicacao_bp, url_prefix="/comunicacao")
     app.register_blueprint(comunicacao_bp, url_prefix="", name="comunicacao_direta")
+    app.register_blueprint(reserva_bp, url_prefix="/reservas")
 
     return app

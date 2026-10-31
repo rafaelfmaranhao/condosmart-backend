@@ -1,11 +1,13 @@
 import uuid
-from datetime import date
+from datetime import timedelta
 from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.financeiro import Cobranca
+from app.models.reserva import EspacoComum, Reserva
 from app.models.usuario import Usuario
 from app.extensions import db
 from app.services.permissao_service import PermissaoService
+from app.utils.data_hora import agora_utc, hoje_local
 
 
 class DashboardService:
@@ -57,7 +59,7 @@ class DashboardService:
         total_moradores = db.session.scalar(stmt_moradores) or 0
 
         # Inadimplência: cobranças atrasadas (vencidas e não pagas)
-        hoje = date.today()
+        hoje = hoje_local()
         stmt_total_cobrancas = (
             db.select(db.func.count(Cobranca.id))
             .join(Unidade, Unidade.id == Cobranca.unidade_id)
@@ -92,6 +94,32 @@ class DashboardService:
         )
         total_blocos = db.session.scalar(stmt_blocos) or 0
 
+        # Métricas de reservas (próximos 7 dias e pendentes de aprovação)
+        agora = agora_utc()
+        limite_semana_utc = agora + timedelta(days=7)
+
+        stmt_reservas_semana = (
+            db.select(db.func.count(Reserva.id))
+            .join(EspacoComum, EspacoComum.id == Reserva.espaco_id)
+            .where(
+                EspacoComum.condominio_id == condominio_id,
+                Reserva.status.in_(["pendente", "aprovada"]),
+                Reserva.inicio >= agora,
+                Reserva.inicio <= limite_semana_utc,
+            )
+        )
+        reservas_semana = db.session.scalar(stmt_reservas_semana) or 0
+
+        stmt_reservas_pendentes = (
+            db.select(db.func.count(Reserva.id))
+            .join(EspacoComum, EspacoComum.id == Reserva.espaco_id)
+            .where(
+                EspacoComum.condominio_id == condominio_id,
+                Reserva.status == "pendente",
+            )
+        )
+        reservas_pendentes = db.session.scalar(stmt_reservas_pendentes) or 0
+
         return {
             "condominio": {
                 "id": str(condominio.id),
@@ -104,6 +132,8 @@ class DashboardService:
             "unidades_ocupadas": unidades_ocupadas,
             "unidades_vagas": total_unidades - unidades_ocupadas,
             "total_moradores": total_moradores,
+            "reservas_semana": reservas_semana,
+            "reservas_pendentes": reservas_pendentes,
             "inadimplencia": {
                 "taxa_percentual": taxa_inadimplencia,
                 "cobrancas_atrasadas": cobrancas_atrasadas,

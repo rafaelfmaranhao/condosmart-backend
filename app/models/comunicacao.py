@@ -1,10 +1,11 @@
 from sqlalchemy import UniqueConstraint
 from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from sqlalchemy import String, Text, DateTime, ForeignKey, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
+from app.utils.data_hora import garantir_utc, agora_utc
 
 class Aviso(db.Model):
     def __init__(self, **kwargs):
@@ -41,6 +42,15 @@ class Enquete(db.Model):
     votos: Mapped[List['VotosEnquetes']] = relationship(
         back_populates='enquete', cascade='all, delete-orphan'
     )
+
+    @property
+    def encerra_em_utc(self) -> Optional[datetime]:
+        return garantir_utc(self.encerra_em)
+
+    @property
+    def esta_encerrada(self) -> bool:
+        dt = self.encerra_em_utc
+        return dt < agora_utc() if dt else False
 
 
 class OpcaoEnquete(db.Model):

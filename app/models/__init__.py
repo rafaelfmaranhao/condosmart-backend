@@ -3,6 +3,7 @@ from app.models.condominio import Condominio, Bloco, Unidade
 from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receita
 from app.models.comunicacao import Aviso, Enquete, OpcaoEnquete, VotosEnquetes
+from app.models.reserva import EspacoComum, Reserva
 
 __all__ = [
     "Usuario",
@@ -19,4 +20,6 @@ __all__ = [
     "Enquete",
     "OpcaoEnquete",
     "VotosEnquetes",
+    "EspacoComum",
+    "Reserva",
 ]

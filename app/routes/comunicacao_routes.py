@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.services.aviso_service import AvisoService
 from app.services.enquete_service import EnqueteService
+from app.utils.data_hora import parse_iso_para_utc
 
 comunicacao_bp = Blueprint("comunicacao", __name__)
 
@@ -133,7 +133,7 @@ def cadastrar_enquete():
         return jsonify({'erro': 'A enquete precisa ter pelo menos 2 opções para ser respondida.'}), 400
     try:
         condominio_id = uuid.UUID(condominio_id_raw)
-        encerra_em = datetime.fromisoformat(encerra_em_raw.replace('z', '+00:00').replace('Z', '+00:00'))
+        encerra_em = parse_iso_para_utc(encerra_em_raw)
 
         enquete = EnqueteService.criar(
             condominio_id=condominio_id,
@@ -146,7 +146,7 @@ def cadastrar_enquete():
         return jsonify({
             'id': str(enquete.id),
             'pergunta': enquete.pergunta,
-            'encerra_em': enquete.encerra_em.isoformat(),
+            'encerra_em': enquete.encerra_em_utc.isoformat() if enquete.encerra_em_utc else None,
             'criado_em': enquete.criada_em.isoformat() if enquete.criada_em else None,
             'opcoes': [{'id': str(o.id), 'texto': o.texto} for o in enquete.opcoes]
         }), 201
@@ -167,16 +167,11 @@ def listar_enquetes(condominio_id):
         usuario_id = uuid.UUID(identidade_jwt)
         condo_uuid = uuid.UUID(condominio_id)
         enquetes = EnqueteService.listar(condo_uuid, usuario_id=usuario_id)
-        agora = datetime.now(timezone.utc)
 
         resultado = []
         for e in enquetes:
             meu_voto = next((str(v.opcao_id) for v in e.votos if v.usuario_id == usuario_id), None)
             total_votos = len(e.votos)
-            encerra_em_dt = e.encerra_em
-            if encerra_em_dt and encerra_em_dt.tzinfo is None:
-                encerra_em_dt = encerra_em_dt.replace(tzinfo=timezone.utc)
-            esta_encerrada = encerra_em_dt < agora if encerra_em_dt else False
 
             resultado.append({
                 'id': str(e.id),
@@ -184,8 +179,8 @@ def listar_enquetes(condominio_id):
                 'condominio_id': str(e.condominio_id),
                 'usuario_id': str(e.usuario_id),
                 'criada_em': e.criada_em.isoformat() if e.criada_em else None,
-                'encerra_em': e.encerra_em.isoformat() if e.encerra_em else None,
-                'encerrada': esta_encerrada,
+                'encerra_em': e.encerra_em_utc.isoformat() if e.encerra_em_utc else None,
+                'encerrada': e.esta_encerrada,
                 'meu_voto_opcao_id': meu_voto,
                 'ja_votei': meu_voto is not None,
                 'total_votos_enquetes': total_votos,
