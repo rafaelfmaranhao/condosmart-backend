@@ -27,7 +27,9 @@ def create_app(config_name="development"):
     from app.routes.financeiro_routes import financeiro_bp
     from app.routes.comunicacao_routes import comunicacao_bp
     from app.routes.reserva_routes import reserva_bp
+    from app.routes.porteiro_routes import porteiro_bp
 
+    app.register_blueprint(porteiro_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
