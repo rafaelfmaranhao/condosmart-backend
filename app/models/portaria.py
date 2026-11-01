@@ -36,7 +36,7 @@ class Encomenda(db.Model):
 
     id:Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     condominio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('condominios.id'), nullable=False)
-    unidade_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('unidade.id'), nullable=False)
+    unidade_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('unidades.id'), nullable=False)
     porteiro_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('usuarios.id'), nullable=False)
 
     descricao: Mapped[str] = mapped_column(String(150),nullable=False)
