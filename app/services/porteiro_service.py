@@ -64,7 +64,7 @@ class PorteiroService:
                 'usuario_id': str(v.usuario_id),
                 'nome': v.usuario.nome,
                 'email': v.usuario.email,
-                'data_inicio': v.data_inicio.isoformat() if v.data_incio else None
+                'data_inicio': v.data_inicio.isoformat() if v.data_inicio else None
 
             }
             for v in vinculos
