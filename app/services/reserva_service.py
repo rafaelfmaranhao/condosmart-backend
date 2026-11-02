@@ -20,10 +20,6 @@ from app.utils.data_hora import (
 
 class ReservaService:
 
-    # =========================================================================
-    # GESTÃO DE ESPAÇOS COMUNS
-    # =========================================================================
-
     @staticmethod
     def criar_espaco(
         condominio_id: uuid.UUID,
@@ -156,9 +152,6 @@ class ReservaService:
         """Desativa (soft delete) um espaço comum para preservar o histórico de reservas."""
         return ReservaService.atualizar_espaco(espaco_id, usuario_id, ativo=False)
 
-    # =========================================================================
-    # REGRAS INTERNAS DE VALIDAÇÃO E COBRANÇA DE RESERVAS
-    # =========================================================================
 
     @staticmethod
     def _verificar_conflito_horario(
@@ -216,9 +209,6 @@ class ReservaService:
         db.session.flush()
         reserva.cobranca_id = nova_cobranca.id
 
-    # =========================================================================
-    # CRIAÇÃO, LISTAGEM E FLUXO DE APROVAÇÃO DE RESERVAS
-    # =========================================================================
 
     @staticmethod
     def criar_reserva(
@@ -421,4 +411,3 @@ class ReservaService:
             ]
 
         return reservas
-

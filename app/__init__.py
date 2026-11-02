@@ -33,7 +33,6 @@ def create_app(config_name="development"):
     app.register_blueprint(unidade_bp, url_prefix="/condominio")
     app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
     app.register_blueprint(comunicacao_bp, url_prefix="/comunicacao")
-    app.register_blueprint(comunicacao_bp, url_prefix="", name="comunicacao_direta")
     app.register_blueprint(reserva_bp, url_prefix="/reservas")
 
     return app

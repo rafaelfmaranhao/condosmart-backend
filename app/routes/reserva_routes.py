@@ -45,7 +45,7 @@ def _serializar_reserva(r):
     }
 
 
-@reserva_bp.route("/condominio/<condominio_id>/espacos", methods=["GET"])
+@reserva_bp.route("/<condominio_id>/espacos", methods=["GET"])
 @jwt_required()
 def listar_espacos(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -70,7 +70,7 @@ def listar_espacos(condominio_id):
         return jsonify({"erro": str(e)}), 400
 
 
-@reserva_bp.route("/condominio/<condominio_id>/espacos", methods=["POST"])
+@reserva_bp.route("/<condominio_id>/espacos", methods=["POST"])
 @jwt_required()
 def criar_espaco(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -172,7 +172,7 @@ def desativar_espaco(espaco_id):
         return jsonify({"erro": str(e)}), 404
 
 
-@reserva_bp.route("/condominio/<condominio_id>", methods=["GET"])
+@reserva_bp.route("/<condominio_id>", methods=["GET"])
 @jwt_required()
 def listar_reservas(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -204,7 +204,6 @@ def listar_reservas(condominio_id):
 
 
 @reserva_bp.route("", methods=["POST"])
-@reserva_bp.route("/", methods=["POST"])
 @jwt_required()
 def criar_reserva():
     usuario_id = uuid.UUID(get_jwt_identity())

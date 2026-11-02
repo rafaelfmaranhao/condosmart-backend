@@ -41,7 +41,7 @@ def criar_categoria():
         return jsonify({"erro": str(e)}), 400
 
 
-@financeiro_bp.route("/condominio/<condominio_id>/resumo", methods=["GET"])
+@financeiro_bp.route("/<condominio_id>/resumo", methods=["GET"])
 @jwt_required()
 def obter_resumo(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -67,7 +67,7 @@ def obter_resumo(condominio_id):
         return jsonify({"erro": str(e)}), 404
 
 
-@financeiro_bp.route("/condominio/<condominio_id>/despesas", methods=["GET"])
+@financeiro_bp.route("/<condominio_id>/despesas", methods=["GET"])
 @jwt_required()
 def listar_despesas(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -184,7 +184,7 @@ def pagar_despesa(despesa_id):
         return jsonify({"erro": str(e)}), 404
 
 
-@financeiro_bp.route("/condominio/<condominio_id>/cobrancas", methods=["GET"])
+@financeiro_bp.route("/<condominio_id>/cobrancas", methods=["GET"])
 @jwt_required()
 def listar_cobrancas(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -273,7 +273,7 @@ def cadastrar_cobranca():
         return jsonify({"erro": str(e)}), 400
 
 
-@financeiro_bp.route("/condominio/<condominio_id>/cobrancas/lote", methods=["POST"])
+@financeiro_bp.route("/<condominio_id>/cobrancas/lote", methods=["POST"])
 @jwt_required()
 def gerar_cobrancas_lote(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -386,7 +386,7 @@ def cadastrar_receita():
         return jsonify({"erro": str(e)}), 400
 
 
-@financeiro_bp.route("/condominio/<condominio_id>/receitas", methods=["GET"])
+@financeiro_bp.route("/<condominio_id>/receitas", methods=["GET"])
 @jwt_required()
 def listar_receitas(condominio_id):
     usuario_id = uuid.UUID(get_jwt_identity())
@@ -417,3 +417,96 @@ def listar_receitas(condominio_id):
         "valor": float(r.valor),
         "data_recebimento": r.data_recebimento.isoformat()
     } for r in receitas]), 200
+
+
+def _extrair_periodo_args():
+    data_inicio_str = request.args.get("data_inicio")
+    data_fim_str = request.args.get("data_fim")
+    data_inicio = None
+    data_fim = None
+
+    try:
+        if data_inicio_str:
+            data_inicio = datetime.strptime(data_inicio_str, "%Y-%m-%d").date()
+        if data_fim_str:
+            data_fim = datetime.strptime(data_fim_str, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("Formato de data inválido. Use AAAA-MM-DD.")
+
+    return data_inicio, data_fim
+
+
+@financeiro_bp.route("/<condominio_id>/relatorios/fluxo", methods=["GET"])
+@jwt_required()
+def relatorio_fluxo(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    try:
+        data_inicio, data_fim = _extrair_periodo_args()
+        resultado = FinanceiroService.obter_relatorio_fluxo(
+            condominio_id=condo_uuid,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            usuario_id=usuario_id
+        )
+        return jsonify(resultado), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except ValueError as e:
+        status_code = 404 if "não encontrado" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
+
+
+@financeiro_bp.route("/<condominio_id>/relatorios/categorias", methods=["GET"])
+@jwt_required()
+def relatorio_categorias(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    try:
+        data_inicio, data_fim = _extrair_periodo_args()
+        resultado = FinanceiroService.obter_relatorio_categorias(
+            condominio_id=condo_uuid,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            usuario_id=usuario_id
+        )
+        return jsonify(resultado), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except ValueError as e:
+        status_code = 404 if "não encontrado" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
+
+
+@financeiro_bp.route("/<condominio_id>/relatorios/inadimplencia", methods=["GET"])
+@jwt_required()
+def relatorio_inadimplencia(condominio_id):
+    usuario_id = uuid.UUID(get_jwt_identity())
+    try:
+        condo_uuid = uuid.UUID(condominio_id)
+    except ValueError:
+        return jsonify({"erro": "ID do condomínio inválido."}), 400
+
+    try:
+        data_inicio, data_fim = _extrair_periodo_args()
+        resultado = FinanceiroService.obter_relatorio_inadimplencia(
+            condominio_id=condo_uuid,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            usuario_id=usuario_id
+        )
+        return jsonify(resultado), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except ValueError as e:
+        status_code = 404 if "não encontrado" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
+
