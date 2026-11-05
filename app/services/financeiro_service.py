@@ -510,3 +510,480 @@ class FinanceiroService:
             stmt = stmt.where(extract("year", Receita.data_recebimento) == ano)
         stmt = stmt.order_by(Receita.data_recebimento.desc())
         return list(db.session.scalars(stmt).all())
+
+    @staticmethod
+    def _validar_periodo(data_inicio: Optional[date], data_fim: Optional[date]):
+        if data_inicio and data_fim and data_inicio > data_fim:
+            raise ValueError("A data de início não pode ser maior que a data de fim.")
+
+    @staticmethod
+    def obter_relatorio_fluxo(
+        condominio_id: uuid.UUID,
+        data_inicio: Optional[date] = None,
+        data_fim: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> dict:
+        """
+        Retorna a evolução do fluxo de caixa (receitas, despesas e saldo)
+        agrupada pela data completa (AAAA-MM-DD), com filtro de período opcional.
+        """
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+
+        condominio = db.session.get(Condominio, condominio_id)
+        if not condominio:
+            raise ValueError("Condomínio não encontrado.")
+
+        FinanceiroService._validar_periodo(data_inicio, data_fim)
+
+        # 1. Cobranças pagas agrupadas por data completa
+        stmt_cobrancas = (
+            db.select(
+                Cobranca.data_vencimento.label("data"),
+                func.coalesce(func.sum(Cobranca.valor), 0).label("total")
+            )
+            .join(Unidade, Unidade.id == Cobranca.unidade_id)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(
+                Bloco.condominio_id == condominio_id,
+                Cobranca.status == "pago"
+            )
+        )
+        if data_inicio:
+            stmt_cobrancas = stmt_cobrancas.where(Cobranca.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_cobrancas = stmt_cobrancas.where(Cobranca.data_vencimento <= data_fim)
+        stmt_cobrancas = stmt_cobrancas.group_by(Cobranca.data_vencimento)
+
+        cobrancas_por_data = {
+            row.data: Decimal(str(row.total))
+            for row in db.session.execute(stmt_cobrancas).all()
+        }
+
+        # 2. Receitas avulsas agrupadas por data completa
+        stmt_receitas = (
+            db.select(
+                Receita.data_recebimento.label("data"),
+                func.coalesce(func.sum(Receita.valor), 0).label("total")
+            )
+            .where(Receita.condominio_id == condominio_id)
+        )
+        if data_inicio:
+            stmt_receitas = stmt_receitas.where(Receita.data_recebimento >= data_inicio)
+        if data_fim:
+            stmt_receitas = stmt_receitas.where(Receita.data_recebimento <= data_fim)
+        stmt_receitas = stmt_receitas.group_by(Receita.data_recebimento)
+
+        receitas_por_data = {
+            row.data: Decimal(str(row.total))
+            for row in db.session.execute(stmt_receitas).all()
+        }
+
+        # 3. Despesas pagas agrupadas por data completa
+        stmt_despesas_pagas = (
+            db.select(
+                Despesa.data_vencimento.label("data"),
+                func.coalesce(func.sum(Despesa.valor), 0).label("total")
+            )
+            .where(
+                Despesa.condominio_id == condominio_id,
+                Despesa.data_pagamento.isnot(None)
+            )
+        )
+        if data_inicio:
+            stmt_despesas_pagas = stmt_despesas_pagas.where(Despesa.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_despesas_pagas = stmt_despesas_pagas.where(Despesa.data_vencimento <= data_fim)
+        stmt_despesas_pagas = stmt_despesas_pagas.group_by(Despesa.data_vencimento)
+
+        despesas_pagas_por_data = {
+            row.data: Decimal(str(row.total))
+            for row in db.session.execute(stmt_despesas_pagas).all()
+        }
+
+        # 4. Despesas pendentes agrupadas por data completa
+        stmt_despesas_pendentes = (
+            db.select(
+                Despesa.data_vencimento.label("data"),
+                func.coalesce(func.sum(Despesa.valor), 0).label("total")
+            )
+            .where(
+                Despesa.condominio_id == condominio_id,
+                Despesa.data_pagamento.is_(None)
+            )
+        )
+        if data_inicio:
+            stmt_despesas_pendentes = stmt_despesas_pendentes.where(Despesa.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_despesas_pendentes = stmt_despesas_pendentes.where(Despesa.data_vencimento <= data_fim)
+        stmt_despesas_pendentes = stmt_despesas_pendentes.group_by(Despesa.data_vencimento)
+
+        despesas_pendentes_por_data = {
+            row.data: Decimal(str(row.total))
+            for row in db.session.execute(stmt_despesas_pendentes).all()
+        }
+
+        datas_unicas = sorted(
+            set(cobrancas_por_data.keys())
+            | set(receitas_por_data.keys())
+            | set(despesas_pagas_por_data.keys())
+            | set(despesas_pendentes_por_data.keys())
+        )
+
+        itens = []
+        saldo_acumulado = Decimal("0.00")
+        total_receitas = Decimal("0.00")
+        total_despesas_pagas = Decimal("0.00")
+        total_despesas_pendentes = Decimal("0.00")
+
+        for dt in datas_unicas:
+            rec_cobrancas = cobrancas_por_data.get(dt, Decimal("0.00"))
+            rec_extras = receitas_por_data.get(dt, Decimal("0.00"))
+            rec_total = rec_cobrancas + rec_extras
+
+            desp_pagas = despesas_pagas_por_data.get(dt, Decimal("0.00"))
+            desp_pendentes = despesas_pendentes_por_data.get(dt, Decimal("0.00"))
+            desp_total = desp_pagas + desp_pendentes
+
+            saldo_dia = rec_total - desp_pagas
+            saldo_acumulado += saldo_dia
+
+            total_receitas += rec_total
+            total_despesas_pagas += desp_pagas
+            total_despesas_pendentes += desp_pendentes
+
+            itens.append({
+                "data": dt.isoformat(),
+                "receitas_cobrancas": float(rec_cobrancas),
+                "receitas_extras": float(rec_extras),
+                "receitas": float(rec_total),
+                "despesas_pagas": float(desp_pagas),
+                "despesas_pendentes": float(desp_pendentes),
+                "despesas_total": float(desp_total),
+                "saldo": float(saldo_dia),
+                "saldo_acumulado": float(saldo_acumulado)
+            })
+
+        return {
+            "periodo": {
+                "data_inicio": data_inicio.isoformat() if data_inicio else None,
+                "data_fim": data_fim.isoformat() if data_fim else None
+            },
+            "itens": itens,
+            "totais": {
+                "receitas_total": float(total_receitas),
+                "despesas_pagas": float(total_despesas_pagas),
+                "despesas_pendentes": float(total_despesas_pendentes),
+                "despesas_total": float(total_despesas_pagas + total_despesas_pendentes),
+                "saldo_periodo": float(saldo_acumulado)
+            }
+        }
+
+    @staticmethod
+    def obter_relatorio_categorias(
+        condominio_id: uuid.UUID,
+        data_inicio: Optional[date] = None,
+        data_fim: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> dict:
+        """
+        Retorna a distribuição de receitas e despesas agrupadas por categoria financeira,
+        com filtro opcional por data completa (data_inicio e data_fim).
+        """
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+
+        condominio = db.session.get(Condominio, condominio_id)
+        if not condominio:
+            raise ValueError("Condomínio não encontrado.")
+
+        FinanceiroService._validar_periodo(data_inicio, data_fim)
+
+        # --- Despesas por categoria ---
+        stmt_despesas = (
+            db.select(Despesa)
+            .where(Despesa.condominio_id == condominio_id)
+        )
+        if data_inicio:
+            stmt_despesas = stmt_despesas.where(Despesa.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_despesas = stmt_despesas.where(Despesa.data_vencimento <= data_fim)
+
+        despesas_lista = list(db.session.scalars(stmt_despesas).all())
+        mapa_despesas = {}
+        total_despesas = Decimal("0.00")
+
+        for d in despesas_lista:
+            cat_id = str(d.categoria_id)
+            cat_nome = d.categoria.nome if d.categoria else "Geral"
+            if cat_id not in mapa_despesas:
+                mapa_despesas[cat_id] = {
+                    "categoria_id": cat_id,
+                    "categoria_nome": cat_nome,
+                    "valor_pago": Decimal("0.00"),
+                    "valor_pendente": Decimal("0.00"),
+                    "valor_total": Decimal("0.00"),
+                    "quantidade": 0
+                }
+            valor_d = Decimal(str(d.valor))
+            if d.data_pagamento is not None:
+                mapa_despesas[cat_id]["valor_pago"] += valor_d
+            else:
+                mapa_despesas[cat_id]["valor_pendente"] += valor_d
+            mapa_despesas[cat_id]["valor_total"] += valor_d
+            mapa_despesas[cat_id]["quantidade"] += 1
+            total_despesas += valor_d
+
+        despesas_por_categoria = []
+        for item in sorted(mapa_despesas.values(), key=lambda x: x["valor_total"], reverse=True):
+            perc = round(float(item["valor_total"] / total_despesas * 100), 1) if total_despesas > 0 else 0.0
+            despesas_por_categoria.append({
+                "categoria_id": item["categoria_id"],
+                "categoria_nome": item["categoria_nome"],
+                "valor_pago": float(item["valor_pago"]),
+                "valor_pendente": float(item["valor_pendente"]),
+                "valor_total": float(item["valor_total"]),
+                "quantidade": item["quantidade"],
+                "percentual": perc
+            })
+
+        # --- Receitas por categoria (Cobranças pagas + Receitas avulsas) ---
+        stmt_cobrancas = (
+            db.select(Cobranca)
+            .join(Unidade, Unidade.id == Cobranca.unidade_id)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(
+                Bloco.condominio_id == condominio_id,
+                Cobranca.status == "pago"
+            )
+        )
+        if data_inicio:
+            stmt_cobrancas = stmt_cobrancas.where(Cobranca.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_cobrancas = stmt_cobrancas.where(Cobranca.data_vencimento <= data_fim)
+
+        stmt_receitas = (
+            db.select(Receita)
+            .where(Receita.condominio_id == condominio_id)
+        )
+        if data_inicio:
+            stmt_receitas = stmt_receitas.where(Receita.data_recebimento >= data_inicio)
+        if data_fim:
+            stmt_receitas = stmt_receitas.where(Receita.data_recebimento <= data_fim)
+
+        mapa_receitas = {}
+        total_receitas = Decimal("0.00")
+
+        for c in db.session.scalars(stmt_cobrancas).all():
+            cat_id = str(c.categoria_id)
+            cat_nome = c.categoria.nome if c.categoria else "Taxa Condominial"
+            if cat_id not in mapa_receitas:
+                mapa_receitas[cat_id] = {
+                    "categoria_id": cat_id,
+                    "categoria_nome": cat_nome,
+                    "valor_total": Decimal("0.00"),
+                    "quantidade": 0
+                }
+            val_c = Decimal(str(c.valor))
+            mapa_receitas[cat_id]["valor_total"] += val_c
+            mapa_receitas[cat_id]["quantidade"] += 1
+            total_receitas += val_c
+
+        for r in db.session.scalars(stmt_receitas).all():
+            cat_id = str(r.categoria_id) if r.categoria_id else "sem_categoria"
+            cat_nome = r.categoria.nome if r.categoria else "Entrada Geral"
+            if cat_id not in mapa_receitas:
+                mapa_receitas[cat_id] = {
+                    "categoria_id": str(r.categoria_id) if r.categoria_id else None,
+                    "categoria_nome": cat_nome,
+                    "valor_total": Decimal("0.00"),
+                    "quantidade": 0
+                }
+            val_r = Decimal(str(r.valor))
+            mapa_receitas[cat_id]["valor_total"] += val_r
+            mapa_receitas[cat_id]["quantidade"] += 1
+            total_receitas += val_r
+
+        receitas_por_categoria = []
+        for item in sorted(mapa_receitas.values(), key=lambda x: x["valor_total"], reverse=True):
+            perc = round(float(item["valor_total"] / total_receitas * 100), 1) if total_receitas > 0 else 0.0
+            receitas_por_categoria.append({
+                "categoria_id": item["categoria_id"],
+                "categoria_nome": item["categoria_nome"],
+                "valor_total": float(item["valor_total"]),
+                "quantidade": item["quantidade"],
+                "percentual": perc
+            })
+
+        return {
+            "periodo": {
+                "data_inicio": data_inicio.isoformat() if data_inicio else None,
+                "data_fim": data_fim.isoformat() if data_fim else None
+            },
+            "total_despesas": float(total_despesas),
+            "total_receitas": float(total_receitas),
+            "despesas_por_categoria": despesas_por_categoria,
+            "receitas_por_categoria": receitas_por_categoria
+        }
+
+    @staticmethod
+    def obter_relatorio_inadimplencia(
+        condominio_id: uuid.UUID,
+        data_inicio: Optional[date] = None,
+        data_fim: Optional[date] = None,
+        usuario_id: Optional[uuid.UUID] = None
+    ) -> dict:
+        """
+        Retorna o detalhamento de inadimplência por unidade e por data completa (AAAA-MM-DD),
+        com filtro de período opcional (data_inicio e data_fim).
+        """
+        if usuario_id:
+            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+
+        condominio = db.session.get(Condominio, condominio_id)
+        if not condominio:
+            raise ValueError("Condomínio não encontrado.")
+
+        FinanceiroService._validar_periodo(data_inicio, data_fim)
+
+        hoje = hoje_local()
+
+        stmt_total_unidades = (
+            db.select(func.count(Unidade.id))
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(Bloco.condominio_id == condominio_id)
+        )
+        total_unidades = db.session.scalar(stmt_total_unidades) or 0
+
+        stmt_atrasadas = (
+            db.select(Cobranca)
+            .join(Unidade, Unidade.id == Cobranca.unidade_id)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(
+                Bloco.condominio_id == condominio_id,
+                Cobranca.status.in_(["atrasado", "pendente"]),
+                Cobranca.data_vencimento < hoje
+            )
+        )
+        if data_inicio:
+            stmt_atrasadas = stmt_atrasadas.where(Cobranca.data_vencimento >= data_inicio)
+        if data_fim:
+            stmt_atrasadas = stmt_atrasadas.where(Cobranca.data_vencimento <= data_fim)
+
+        stmt_atrasadas = stmt_atrasadas.order_by(Cobranca.data_vencimento.asc())
+        cobrancas_vencidas = list(db.session.scalars(stmt_atrasadas).all())
+
+        # Sincroniza status pendente vencido para 'atrasado'
+        atualizou = False
+        for c in cobrancas_vencidas:
+            if c.status == "pendente":
+                c.status = "atrasado"
+                atualizou = True
+        if atualizou:
+            db.session.commit()
+
+        mapa_unidades = {}
+        mapa_datas = {}
+        valor_total_inadimplente = Decimal("0.00")
+
+        for c in cobrancas_vencidas:
+            u_id = str(c.unidade_id)
+            data_iso = c.data_vencimento.isoformat()
+            dias_atraso = (hoje - c.data_vencimento).days
+            valor_c = Decimal(str(c.valor))
+            valor_total_inadimplente += valor_c
+
+            # Agrupamento por data completa
+            if data_iso not in mapa_datas:
+                mapa_datas[data_iso] = {
+                    "data": data_iso,
+                    "quantidade_cobrancas": 0,
+                    "valor_total": Decimal("0.00")
+                }
+            mapa_datas[data_iso]["quantidade_cobrancas"] += 1
+            mapa_datas[data_iso]["valor_total"] += valor_c
+
+            # Agrupamento por unidade
+            if u_id not in mapa_unidades:
+                unidade_nome = c.unidade.numero if c.unidade else "N/A"
+                bloco_nome = c.unidade.bloco.nome if (c.unidade and c.unidade.bloco) else "N/A"
+                morador_nome = "Sem morador cadastrado"
+                if c.unidade and c.unidade.vinculos:
+                    for v in c.unidade.vinculos:
+                        if v.ativo and v.usuario:
+                            morador_nome = v.usuario.nome
+                            break
+
+                mapa_unidades[u_id] = {
+                    "unidade_id": u_id,
+                    "unidade": unidade_nome,
+                    "bloco": bloco_nome,
+                    "morador": morador_nome,
+                    "quantidade_cobrancas": 0,
+                    "valor_total_devido": Decimal("0.00"),
+                    "maior_atraso_dias": 0,
+                    "vencimento_mais_antigo": data_iso,
+                    "cobrancas": []
+                }
+
+            entry = mapa_unidades[u_id]
+            entry["quantidade_cobrancas"] += 1
+            entry["valor_total_devido"] += valor_c
+            if dias_atraso > entry["maior_atraso_dias"]:
+                entry["maior_atraso_dias"] = dias_atraso
+            if data_iso < entry["vencimento_mais_antigo"]:
+                entry["vencimento_mais_antigo"] = data_iso
+
+            entry["cobrancas"].append({
+                "id": str(c.id),
+                "categoria_nome": c.categoria.nome if c.categoria else "Taxa Condominial",
+                "valor": float(valor_c),
+                "data_vencimento": data_iso,
+                "dias_atraso": dias_atraso
+            })
+
+        unidades_ordenadas = sorted(
+            mapa_unidades.values(),
+            key=lambda x: (x["valor_total_devido"], x["maior_atraso_dias"]),
+            reverse=True
+        )
+
+        lista_unidades = [
+            {
+                **item,
+                "valor_total_devido": float(item["valor_total_devido"])
+            }
+            for item in unidades_ordenadas
+        ]
+
+        por_data = [
+            {
+                "data": item["data"],
+                "quantidade_cobrancas": item["quantidade_cobrancas"],
+                "valor_total": float(item["valor_total"])
+            }
+            for item in sorted(mapa_datas.values(), key=lambda x: x["data"])
+        ]
+
+        qtd_unidades_inadimplentes = len(lista_unidades)
+        taxa_unidades = (
+            round((qtd_unidades_inadimplentes / total_unidades * 100), 1)
+            if total_unidades > 0 else 0.0
+        )
+
+        return {
+            "periodo": {
+                "data_inicio": data_inicio.isoformat() if data_inicio else None,
+                "data_fim": data_fim.isoformat() if data_fim else None
+            },
+            "resumo": {
+                "total_unidades": total_unidades,
+                "unidades_inadimplentes": qtd_unidades_inadimplentes,
+                "taxa_inadimplencia_unidades": float(taxa_unidades),
+                "total_cobrancas_vencidas": len(cobrancas_vencidas),
+                "valor_total_inadimplente": float(valor_total_inadimplente)
+            },
+            "unidades": lista_unidades,
+            "por_data": por_data
+        }
+

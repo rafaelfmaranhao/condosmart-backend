@@ -9,7 +9,6 @@ comunicacao_bp = Blueprint("comunicacao", __name__)
 
 
 @comunicacao_bp.route("/aviso/cadastrar", methods=['POST'])
-@comunicacao_bp.route("/avisos/cadastrar", methods=['POST'])
 @jwt_required()
 def cadastrar_aviso():
     identidade_jwt = get_jwt_identity()
@@ -42,7 +41,6 @@ def cadastrar_aviso():
 
 
 @comunicacao_bp.route("/aviso/listar/<condominio_id>", methods=["GET"])
-@comunicacao_bp.route("/avisos/listar/<condominio_id>", methods=["GET"])
 @jwt_required()
 def listar_avisos(condominio_id):
     try:
@@ -70,7 +68,6 @@ def listar_avisos(condominio_id):
 
 
 @comunicacao_bp.route('/aviso/deletar/<uuid:aviso_id>', methods=["DELETE"])
-@comunicacao_bp.route('/avisos/deletar/<uuid:aviso_id>', methods=["DELETE"])
 @jwt_required()
 def deletar_aviso(aviso_id):
     identidade_jwt = get_jwt_identity()
@@ -88,7 +85,6 @@ def deletar_aviso(aviso_id):
 
 
 @comunicacao_bp.route('/aviso/editar/<uuid:aviso_id>', methods=['PUT'])
-@comunicacao_bp.route('/avisos/editar/<uuid:aviso_id>', methods=['PUT'])
 @jwt_required()
 def editar_aviso(aviso_id):
     identidade_jwt = get_jwt_identity()
@@ -114,7 +110,6 @@ def editar_aviso(aviso_id):
         return jsonify({'erro': str(e)}), 400
 
 
-@comunicacao_bp.route("/enquete/cadastrar", methods=['POST'])
 @comunicacao_bp.route("/enquetes/cadastrar", methods=['POST'])
 @jwt_required()
 def cadastrar_enquete():
@@ -158,7 +153,6 @@ def cadastrar_enquete():
         return jsonify({'erro': str(e)}), 400
 
 
-@comunicacao_bp.route('/enquete/listar/<condominio_id>', methods=['GET'])
 @comunicacao_bp.route('/enquetes/listar/<condominio_id>', methods=['GET'])
 @jwt_required()
 def listar_enquetes(condominio_id):
@@ -201,7 +195,6 @@ def listar_enquetes(condominio_id):
         return jsonify({'erro': str(e)}), 400
 
 
-@comunicacao_bp.route('/enquete/votar', methods=['POST'])
 @comunicacao_bp.route('/enquetes/votar', methods=['POST'])
 @jwt_required()
 def votar_enquete():
@@ -231,7 +224,6 @@ def votar_enquete():
         return jsonify({'erro': str(e)}), 400
 
 
-@comunicacao_bp.route('/enquete/deletar/<uuid:enquete_id>', methods=['DELETE'])
 @comunicacao_bp.route('/enquetes/deletar/<uuid:enquete_id>', methods=['DELETE'])
 @jwt_required()
 def deletar_enquete(enquete_id):
