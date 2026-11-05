@@ -4,6 +4,7 @@ from app.models.vinculo import VinculoCondominio, VinculoUnidade
 from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receita
 from app.models.comunicacao import Aviso, Enquete, OpcaoEnquete, VotosEnquetes
 from app.models.reserva import EspacoComum, Reserva
+from app.models.portaria import RegistroAcesso, Encomenda
 
 __all__ = [
     "Usuario",
@@ -22,4 +23,6 @@ __all__ = [
     "VotosEnquetes",
     "EspacoComum",
     "Reserva",
+    "RegistroAcesso",  
+    "Encomenda",       
 ]

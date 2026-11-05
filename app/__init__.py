@@ -2,11 +2,11 @@ import os
 from flask import Flask
 from config import config_by_name
 from app.extensions import db, migrate, jwt, cors, mail
-
+from dotenv import load_dotenv
 def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(config_name or "production", config_by_name["production"]))
-
+    load_dotenv()
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
