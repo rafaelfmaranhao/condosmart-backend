@@ -1,7 +1,6 @@
-from app.models import usuario
 import uuid
-from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
+from flask import Blueprint, request, jsonify, current_app
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
 from app.extensions import db
@@ -30,7 +29,7 @@ def cadastrar():
             "mensagem": "Usuário criado com sucesso.",
             "usuario_id": str(usuario.id)
         }), 201
-        
+
     except ValueError as e:
         return jsonify({"erro": str(e)}), 409
 
@@ -61,8 +60,8 @@ def login():
 @jwt_required(refresh=True)
 def refresh():
     identidade_jwt = get_jwt_identity()
-    novo_access_token = create_access_token(identity=identidade_jwt)
-    novo_refresh_token = create_refresh_token(identity=identidade_jwt)
+    usuario = db.session.get(Usuario, uuid.UUID(identidade_jwt))
+    novo_access_token, novo_refresh_token = AuthService.emitir_tokens(usuario)
 
     return jsonify({
         "access_token": novo_access_token,
@@ -81,28 +80,28 @@ def perfil():
 
 @auth_bp.route("/recuperar-senha", methods=["POST"])
 def recuperar_senha():
-    data = request.get_json() or {}
-    email = data.get("email")
-
-    if not email:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("email"), str) or not data["email"].strip():
         return jsonify({"erro": "Email é obrigatório."}), 400
 
     try:
-        AuthService.recuperacao_senha(email)
-        return jsonify({
-            "mensagem": "Código de recuperação enviado para o e-mail cadastrado."
-        }), 200
-    except ValueError as e:
-        return jsonify({"erro": str(e)}), 404
-    except Exception as e:
-        return jsonify({"erro": "Falha ao enviar e-mail."}), 500
+        AuthService.recuperacao_senha(data["email"])
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao processar recuperação de senha.")
+    # Same response for unknown accounts, throttling and mail failures.
+    return jsonify({
+        "mensagem": "Se o e-mail estiver cadastrado, você receberá um código de recuperação."
+    }), 200
 
 
 @auth_bp.route("/redefinir-senha", methods=["POST"])
 def redefinir_senha():
-    data = request.get_json() or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"erro": "Informe um objeto JSON válido."}), 400
     for campo in ["email", "codigo", "nova_senha"]:
-        if not data.get(campo):
+        if not isinstance(data.get(campo), str) or not data[campo].strip():
             return jsonify({"erro": f"O campo '{campo}' é obrigatório."}), 400
 
     try:
@@ -116,5 +115,3 @@ def redefinir_senha():
         }), 200
     except ValueError as e:
         return jsonify({"erro": str(e)}), 400
-
-    

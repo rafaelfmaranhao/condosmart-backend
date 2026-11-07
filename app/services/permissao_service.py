@@ -7,6 +7,17 @@ from app.extensions import db
 class PermissaoService:
 
     @staticmethod
+    def validar_operacao_portaria(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
+        stmt = db.select(VinculoCondominio.id).where(
+            VinculoCondominio.usuario_id == usuario_id,
+            VinculoCondominio.condominio_id == condominio_id,
+            VinculoCondominio.papel.in_(["sindico", "porteiro", "administrador"]),
+            VinculoCondominio.ativo.is_(True),
+        )
+        if db.session.scalar(stmt) is None:
+            raise PermissionError("Você não tem permissão para consultar a portaria deste condomínio.")
+
+    @staticmethod
     def eh_sindico(usuario_id: uuid.UUID, condominio_id: uuid.UUID) -> bool:
         """Verifica se o usuário possui vínculo ativo como síndico no condomínio."""
         stmt = db.select(VinculoCondominio).where(

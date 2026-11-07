@@ -4,7 +4,7 @@ from app.models import VinculoUnidade
 from app.models import Condominio
 from app.models import VinculoCondominio
 import uuid
-from random import randint
+import secrets
 from datetime import datetime, timezone, timedelta
 from typing_extensions import Optional
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -12,6 +12,7 @@ from flask_jwt_extended import create_access_token, create_refresh_token
 from flask_mail import Message
 from app.models.usuario import Usuario
 from app.extensions import db, mail
+from app.utils.data_hora import garantir_utc
 
 class AuthService:
     def __init__(self, **kwargs):
@@ -43,69 +44,84 @@ class AuthService:
         if not usuario or not check_password_hash(usuario.senha_hash, senha):
             raise ValueError("Credenciais inválidas.")
 
-        access_token = create_access_token(identity=str(usuario.id))
-        refresh_token = create_refresh_token(identity=str(usuario.id))
+        access_token, refresh_token = AuthService.emitir_tokens(usuario)
 
         return access_token, refresh_token, usuario
 
 
     @staticmethod
+    def emitir_tokens(usuario: Usuario):
+        claims = {"auth_version": usuario.auth_version}
+        return (
+            create_access_token(identity=str(usuario.id), additional_claims=claims),
+            create_refresh_token(identity=str(usuario.id), additional_claims=claims),
+        )
+
+    @staticmethod
     def recuperacao_senha(email: str):
-        stmt = db.select(Usuario).where(Usuario.email == email)
+        # Lock serializes sending and verification across application workers.
+        stmt = db.select(Usuario).where(Usuario.email == email.strip()).with_for_update()
         usuario = db.session.scalar(stmt)
         if not usuario:
-            raise ValueError("Usuário com este e-mail não foi encontrado.")
+            return
 
-        codigo = f"{randint(100000, 999999)}"
-        usuario.codigo_recuperacao = codigo
-        usuario.codigo_expira_em = datetime.now(timezone.utc) + timedelta(minutes=20)
+        agora = datetime.now(timezone.utc)
+        janela = garantir_utc(usuario.recuperacao_janela_em)
+        if janela is None or agora >= janela + timedelta(hours=1):
+            usuario.recuperacao_janela_em = agora
+            usuario.recuperacao_envios = 0
+        ultimo_envio = garantir_utc(usuario.recuperacao_enviado_em)
+        if (usuario.recuperacao_envios >= 5 or
+                (ultimo_envio and agora < ultimo_envio + timedelta(seconds=60))):
+            db.session.rollback()
+            return
+
+        codigo = f"{secrets.randbelow(1_000_000):06d}"
+        usuario.codigo_recuperacao = generate_password_hash(codigo)
+        usuario.codigo_expira_em = agora + timedelta(minutes=20)
+        usuario.recuperacao_tentativas = 0
+        usuario.recuperacao_envios += 1
+        usuario.recuperacao_enviado_em = agora
         db.session.commit()
 
         msg = Message(
             subject="Código de Recuperação de Senha - CondoSmart",
             recipients=[usuario.email],
-            body=f"""Olá, {usuario.nome}!
-
-Você solicitou a recuperação da sua senha no CondoSmart.
-Seu código de verificação é:
-
-{codigo}
-
-Este código é válido por 20 minutos.
-Se você não solicitou essa recuperação, por favor ignore este e-mail.
-"""
+            body=f"Olá, {usuario.nome}!\n\nSeu código de recuperação é: {codigo}\n"
+                 "Este código é válido por 20 minutos. "
+                 "Se você não solicitou a recuperação, ignore este e-mail.",
         )
         mail.send(msg)
-        return True
-
 
     @staticmethod
     def redefinir_senha(email: str, codigo: str, nova_senha: str):
         if len(nova_senha) < 8:
             raise ValueError("Somente permitido senha com 8 ou mais caracteres.")
 
-        stmt = db.select(Usuario).where(Usuario.email == email)
+        stmt = db.select(Usuario).where(Usuario.email == email.strip()).with_for_update()
         usuario = db.session.scalar(stmt)
-
-        if not usuario:
-            raise ValueError("Usuário não encontrado.")
-
-        if not usuario.codigo_recuperacao or usuario.codigo_recuperacao != codigo.strip():
-            raise ValueError("Código de recuperação inválido.")
-
+        erro = "Código de recuperação inválido ou expirado. Solicite um novo código."
         agora = datetime.now(timezone.utc)
-        expira_em = usuario.codigo_expira_em
-        if expira_em:
-            if expira_em.tzinfo is None:
-                expira_em = expira_em.replace(tzinfo=timezone.utc)
-            if agora > expira_em:
-                raise ValueError("O código de recuperação expirou. Solicite um novo código.")
-        else:
-            raise ValueError("Nenhuma solicitação de recuperação pendente para este usuário.")
+        if (not usuario or not usuario.codigo_recuperacao or
+                not usuario.codigo_expira_em or
+                agora >= garantir_utc(usuario.codigo_expira_em) or
+                usuario.recuperacao_tentativas >= 5):
+            db.session.rollback()
+            raise ValueError(erro)
+
+        if not check_password_hash(usuario.codigo_recuperacao, codigo.strip()):
+            usuario.recuperacao_tentativas += 1
+            if usuario.recuperacao_tentativas >= 5:
+                usuario.codigo_recuperacao = None
+                usuario.codigo_expira_em = None
+            db.session.commit()
+            raise ValueError(erro)
 
         usuario.senha_hash = generate_password_hash(nova_senha)
         usuario.codigo_recuperacao = None
         usuario.codigo_expira_em = None
+        usuario.recuperacao_tentativas = 0
+        usuario.auth_version += 1
         db.session.commit()
         return True
 
