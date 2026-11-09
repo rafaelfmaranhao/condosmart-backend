@@ -2,11 +2,13 @@ import uuid
 from datetime import datetime
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
+from app.services.permissao_service import PermissaoService
 
 class PortariaOperacaoService:
 
     @staticmethod
-    def listar_ultimos_acessos(condominio_id: uuid.UUID, limite: int = 10):
+    def listar_ultimos_acessos(condominio_id: uuid.UUID, usuario_id: uuid.UUID, limite: int = 10):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
         stmt=(
             db.select(RegistroAcesso)
             .where(RegistroAcesso.condominio_id == condominio_id)
@@ -26,7 +28,8 @@ class PortariaOperacaoService:
             for a in acessos
         ]
     @staticmethod
-    def listar_encomendas_pendentes(condominio_id: uuid.UUID):
+    def listar_encomendas_pendentes(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
         stmt = (
             db.select(Encomenda)
             .where(

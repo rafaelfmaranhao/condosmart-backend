@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
-from sqlalchemy import String, DateTime, Uuid, func
+from sqlalchemy import String, DateTime, Integer, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
@@ -20,8 +20,13 @@ class Usuario(db.Model):
     senha_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     telefone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    codigo_recuperacao: Mapped[Optional[str]] = mapped_column(String(6), nullable=True)
+    codigo_recuperacao: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     codigo_expira_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    recuperacao_tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    recuperacao_envios: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    recuperacao_janela_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    recuperacao_enviado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    auth_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     vinculos_condominio: Mapped[List["VinculoCondominio"]] = relationship(
         back_populates="usuario", cascade="all, delete-orphan"
