@@ -133,14 +133,14 @@ class AuthService:
             raise ValueError("Usuário não encontrado.")
 
         stmt_condo = (
-            db.select(VinculoCondominio.papel, Condominio.id, Condominio.nome)
+            db.select(VinculoCondominio.id, VinculoCondominio.papel, Condominio.id, Condominio.nome)
             .join(Condominio, Condominio.id == VinculoCondominio.condominio_id)
             .where(VinculoCondominio.usuario_id == usuario_id,
                 VinculoCondominio.ativo.is_(True))
         )
 
         stmt_unidade = (
-            db.select(VinculoUnidade.tipo_vinculo, Unidade.id, Unidade.numero,
+            db.select(VinculoUnidade.id, VinculoUnidade.tipo_vinculo, Unidade.id, Unidade.numero,
                     Bloco.nome, Condominio.id, Condominio.nome)
             .join(Unidade, Unidade.id == VinculoUnidade.unidade_id)
             .join(Bloco, Bloco.id == Unidade.bloco_id)
@@ -151,14 +151,16 @@ class AuthService:
 
         vinculos = [
             {
+                "vinculo_id": str(vid),
                 "condominio_id": str(cid), 
                 "condominio_nome": cnome,
                 "papel": papel, 
                 "tipo": "condominio"
             }
-            for papel, cid, cnome in db.session.execute(stmt_condo)
+            for vid, papel, cid, cnome in db.session.execute(stmt_condo)
         ] + [
             {
+                "vinculo_id": str(vid),
                 "condominio_id": str(cid), 
                 "condominio_nome": cnome,
                 "papel": tipo, 
@@ -167,7 +169,7 @@ class AuthService:
                 "unidade": numero, 
                 "bloco": bloco
             }
-            for tipo, uid, numero, bloco, cid, cnome in db.session.execute(stmt_unidade)
+            for vid, tipo, uid, numero, bloco, cid, cnome in db.session.execute(stmt_unidade)
         ]
 
         return {
