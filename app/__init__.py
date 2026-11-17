@@ -41,6 +41,7 @@ def create_app(config_name="development"):
     from app.routes.financeiro_routes import financeiro_bp
     from app.routes.comunicacao_routes import comunicacao_bp
     from app.routes.reserva_routes import reserva_bp
+    from app.routes.proprietario_routes import proprietario_bp
     from app.routes.porteiro_routes import porteiro_bp
     from app.routes.portaria_operacao_routes import portaria_operacao_dp
 
@@ -52,5 +53,6 @@ def create_app(config_name="development"):
     app.register_blueprint(financeiro_bp, url_prefix="/financeiro")
     app.register_blueprint(comunicacao_bp, url_prefix="/comunicacao")
     app.register_blueprint(reserva_bp, url_prefix="/reservas")
+    app.register_blueprint(proprietario_bp)
 
     return app

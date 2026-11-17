@@ -293,6 +293,12 @@ class FinanceiroService:
             .where(Bloco.condominio_id == condominio_id)
         )
 
+        if usuario_id and not PermissaoService.tem_gestao(usuario_id, condominio_id):
+            unidades_permitidas = db.select(VinculoUnidade.unidade_id).where(
+                VinculoUnidade.usuario_id == usuario_id,
+                VinculoUnidade.ativo.is_(True))
+            stmt = stmt.where(Cobranca.unidade_id.in_(unidades_permitidas))
+
         if mes is not None:
             stmt = stmt.where(extract("month", Cobranca.data_vencimento) == mes)
         if ano is not None:
@@ -837,8 +843,8 @@ class FinanceiroService:
         Retorna o detalhamento de inadimplência por unidade e por data completa (AAAA-MM-DD),
         com filtro de período opcional (data_inicio e data_fim).
         """
-        if usuario_id:
-            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+        if usuario_id and not PermissaoService.tem_gestao(usuario_id, condominio_id):
+            raise PermissionError("Relatório restrito à gestão do condomínio.")
 
         condominio = db.session.get(Condominio, condominio_id)
         if not condominio:

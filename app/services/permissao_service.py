@@ -5,6 +5,16 @@ from app.extensions import db
 
 
 class PermissaoService:
+    @staticmethod
+    def tem_gestao(usuario_id: uuid.UUID, condominio_id: uuid.UUID) -> bool:
+        return db.session.scalar(
+            db.select(VinculoCondominio.id).where(
+                VinculoCondominio.usuario_id == usuario_id,
+                VinculoCondominio.condominio_id == condominio_id,
+                VinculoCondominio.papel.in_(["sindico", "administrador"]),
+                VinculoCondominio.ativo.is_(True),
+            )
+        ) is not None
 
     @staticmethod
     def validar_operacao_portaria(usuario_id: uuid.UUID, condominio_id: uuid.UUID):

@@ -65,3 +65,58 @@ A API estará acessível em: `http://127.0.0.1:5000`
   - `__init__.py`: Application Factory (`create_app`)
 - `config.py`: Ambientes de desenvolvimento e produção
 - `run.py`: Ponto de entrada da aplicação
+
+## Executar com Docker
+
+Esta opção executa somente a API. O banco continua no Supabase e o frontend continua sendo executado
+separadamente. No Windows, inicie o Docker Desktop com containers Linux antes de executar os
+comandos abaixo, sempre dentro de `backend/`.
+
+### Configuração
+
+Se ainda não existir um `.env`, copie o exemplo e preencha as credenciais:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure `DATABASE_URL`, `SECRET_KEY` e `JWT_SECRET_KEY`. Preencha também `MAIL_USERNAME`,
+`MAIL_PASSWORD` e `GEMINI_API_KEY` para as funcionalidades correspondentes. O Compose carrega esse
+arquivo apenas na execução; ele não é copiado para a imagem.
+
+O container usa `FLASK_ENV=production`, mesmo quando o `.env` contém `dev`. Para o frontend web
+local, a origem permitida por padrão é `http://localhost:8081`. Se necessário, adicione
+`CORS_ORIGINS` ao `.env`, com origens separadas por vírgula, sem espaços.
+
+### Iniciar e acompanhar
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend
+```
+
+A API fica disponível em `http://localhost:5000`. O container usa Python 3.13 e Gunicorn, instalado
+por `requirements-docker.txt`, sem alterar as dependências do desenvolvimento local em Windows.
+Consulte a
+[documentação do Flask sobre Gunicorn](https://flask.palletsprojects.com/en/stable/deploying/gunicorn/).
+
+No frontend, `EXPO_PUBLIC_API_URL` deve apontar para essa API. Em um celular físico, utilize o IP
+local do computador, por exemplo `http://192.168.1.10:5000`, e permita o acesso à porta 5000 no
+firewall.
+
+### Migrations e manutenção
+
+As migrations não são executadas automaticamente. Após revisar as versões pendentes e confirmar o
+banco de destino, aplique as migrations existentes:
+
+```powershell
+docker compose run --rm backend flask --app run db upgrade
+```
+
+O diretório `migrations/` já está versionado; não execute `flask db init` novamente. Nenhuma
+migration é necessária somente para adicionar o Docker.
+
+Após alterar código ou dependências, reconstrua com `docker compose up --build -d`. Após alterar
+somente o `.env`, use `docker compose up -d --force-recreate`. Para parar e remover o container,
+execute `docker compose down`; o banco externo permanece no Supabase.
