@@ -5,7 +5,7 @@ from app.models.financeiro import CategoriaFinanceira, Despesa, Cobranca, Receit
 from app.models.comunicacao import Aviso, Enquete, OpcaoEnquete, VotosEnquetes
 from app.models.reserva import EspacoComum, Reserva
 from app.models.portaria import RegistroAcesso, Encomenda
-
+from app.models.ocorrencia import Ocorrencia
 __all__ = [
     "Usuario",
     "Condominio",
@@ -24,5 +24,6 @@ __all__ = [
     "EspacoComum",
     "Reserva",
     "RegistroAcesso",  
-    "Encomenda",       
+    "Encomenda",
+    "Ocorrencia"       
 ]
