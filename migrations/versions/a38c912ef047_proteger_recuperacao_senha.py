@@ -13,7 +13,6 @@ depends_on = None
 
 
 def upgrade():
-    # Old plaintext codes must never be accepted as password hashes.
     op.execute("UPDATE usuarios SET codigo_recuperacao = NULL, codigo_expira_em = NULL")
     with op.batch_alter_table("usuarios") as batch:
         batch.alter_column("codigo_recuperacao", existing_type=sa.String(6), type_=sa.String(255), existing_nullable=True)

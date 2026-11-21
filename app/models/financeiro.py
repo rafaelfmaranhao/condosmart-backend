@@ -1,13 +1,14 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import String, Numeric, Date, ForeignKey, Enum, Uuid
+from sqlalchemy import CheckConstraint, Date, DateTime, Enum, ForeignKey, Numeric, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
 if TYPE_CHECKING:
     from app.models.condominio import Condominio, Unidade
+    from app.models.vinculo import VinculoUnidade
 
 class CategoriaFinanceira(db.Model):
     def __init__(self, **kwargs):
@@ -61,6 +62,35 @@ class Cobranca(db.Model):
 
     unidade: Mapped["Unidade"] = relationship(back_populates="cobrancas")
     categoria: Mapped["CategoriaFinanceira"] = relationship()
+
+
+class CobrancaParticular(db.Model):
+    __tablename__ = "cobrancas_particulares"
+    __table_args__ = (
+        CheckConstraint("valor > 0", name="ck_particular_valor"),
+        CheckConstraint("status IN ('pendente', 'paga', 'cancelada')", name="ck_particular_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    vinculo_proprietario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vinculos_unidade.id", ondelete="RESTRICT"), index=True)
+    vinculo_responsavel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vinculos_unidade.id", ondelete="RESTRICT"), index=True)
+    descricao: Mapped[str] = mapped_column(String(200))
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    data_vencimento: Mapped[date]
+    referencia: Mapped[str | None] = mapped_column(String(80))
+    observacao: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), default="pendente")
+    criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    data_pagamento: Mapped[date | None]
+    forma_pagamento: Mapped[str | None] = mapped_column(String(20))
+    baixada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    baixada_por_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuarios.id"))
+    cancelada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_cancelamento: Mapped[str | None] = mapped_column(String(250))
+
+    proprietario: Mapped["VinculoUnidade"] = relationship(foreign_keys=[vinculo_proprietario_id])
+    responsavel: Mapped["VinculoUnidade"] = relationship(foreign_keys=[vinculo_responsavel_id])
 
 
 class Receita(db.Model):

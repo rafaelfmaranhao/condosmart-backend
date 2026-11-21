@@ -4,9 +4,11 @@ from flask import Flask
 from config import config_by_name
 from app.extensions import db, migrate, jwt, cors, mail
 from dotenv import load_dotenv
+
 def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(config_name or "production", config_by_name["production"]))
+    
     load_dotenv()
     db.init_app(app)
     migrate.init_app(app, db)
@@ -42,6 +44,7 @@ def create_app(config_name="development"):
     from app.routes.comunicacao_routes import comunicacao_bp
     from app.routes.reserva_routes import reserva_bp
     from app.routes.proprietario_routes import proprietario_bp
+    from app.routes.cobranca_particular_routes import particulares_bp
     from app.routes.porteiro_routes import porteiro_bp
     from app.routes.portaria_operacao_routes import portaria_operacao_dp
     from app.routes.ocorrencia_routes import ocorrencia_bp
@@ -56,5 +59,6 @@ def create_app(config_name="development"):
     app.register_blueprint(comunicacao_bp, url_prefix="/comunicacao")
     app.register_blueprint(reserva_bp, url_prefix="/reservas")
     app.register_blueprint(proprietario_bp)
+    app.register_blueprint(particulares_bp)
 
     return app
