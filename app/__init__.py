@@ -48,7 +48,9 @@ def create_app(config_name="development"):
     from app.routes.porteiro_routes import porteiro_bp
     from app.routes.portaria_operacao_routes import portaria_operacao_dp
     from app.routes.ocorrencia_routes import ocorrencia_bp
+    from app.routes.assistente_routes import assistente_dp
 
+    app.register_blueprint(assistente_dp)
     app.register_blueprint(ocorrencia_bp)
     app.register_blueprint(portaria_operacao_dp, url_prefix='/portaria') 
     app.register_blueprint(porteiro_bp)
