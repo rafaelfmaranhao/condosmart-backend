@@ -2,11 +2,30 @@ import uuid
 from datetime import datetime, timezone
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
-from app.models.condominio import Unidade
-from app.services.permissao_service import PermissaoService
 from app.models.condominio import Unidade, Bloco
+from app.services.permissao_service import PermissaoService
 
 class PortariaOperacaoService:
+
+    @staticmethod
+    def _validar_unidade_no_condominio(condominio_id: uuid.UUID, unidade_id_raw: str) -> uuid.UUID:
+        try:
+            unidade_uuid = uuid.UUID(str(unidade_id_raw))
+        except (ValueError, TypeError):
+            raise ValueError("ID de unidade inválido.")
+
+        existe = db.session.scalar(
+            db.select(Unidade.id)
+            .join(Bloco, Unidade.bloco_id == Bloco.id)
+            .where(
+                Unidade.id == unidade_uuid,
+                Bloco.condominio_id == condominio_id,
+            )
+        )
+        if not existe:
+            raise ValueError("Unidade não encontrada neste condomínio.")
+
+        return unidade_uuid
     
     @staticmethod
     def listar_unidades_portaria(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
@@ -46,7 +65,7 @@ class PortariaOperacaoService:
                 "observacao": a.observacao,
                 "unidade_id": str(a.unidade_id) if a.unidade_id else None,
                 "unidade_numero": a.unidade.numero if a.unidade else "Área Comum",
-                "bloco": getattr(a.unidade, "bloco", "") if a.unidade else "",
+                "bloco": a.unidade.bloco.nome if a.unidade and a.unidade.bloco else "",
                 "data_entrada": a.data_entrada.strftime("%H:%M") if a.data_entrada else "",
                 "data_saida": a.data_saida.strftime("%H:%M") if a.data_saida else None,
             }
@@ -66,7 +85,11 @@ class PortariaOperacaoService:
             raise ValueError("Tipo de acesso inválido.")
 
         unidade_id_raw = dados.get("unidade_id")
-        unidade_uuid = uuid.UUID(unidade_id_raw) if unidade_id_raw else None
+        unidade_uuid = (
+            PortariaOperacaoService._validar_unidade_no_condominio(condominio_id, unidade_id_raw)
+            if unidade_id_raw
+            else None
+        )
 
         novo_acesso = RegistroAcesso(
             condominio_id=condominio_id,
@@ -120,7 +143,7 @@ class PortariaOperacaoService:
                 "codigo_rastreio": e.codigo_rastreio or "",
                 "unidade_id": str(e.unidade_id),
                 "unidade_numero": e.unidade.numero if e.unidade else "N/A",
-                "bloco": getattr(e.unidade, "bloco", "") if e.unidade else "",
+                "bloco": e.unidade.bloco.nome if e.unidade and e.unidade.bloco else "",
                 "data_recebimento": e.data_recebimento.strftime("%d/%m %H:%M") if e.data_recebimento else "",
             }
             for e in encomendas
@@ -138,9 +161,13 @@ class PortariaOperacaoService:
         if not unidade_id_raw:
             raise ValueError("A unidade de destino é obrigatória.")
 
+        unidade_uuid = PortariaOperacaoService._validar_unidade_no_condominio(
+            condominio_id, unidade_id_raw
+        )
+
         nova_encomenda = Encomenda(
             condominio_id=condominio_id,
-            unidade_id=uuid.UUID(unidade_id_raw),
+            unidade_id=unidade_uuid,
             porteiro_id=usuario_id,
             descricao=descricao,
             codigo_rastreio=(dados.get("codigo_rastreio") or "").strip(),
