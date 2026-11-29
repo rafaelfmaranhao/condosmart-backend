@@ -1,15 +1,36 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
+from app.models.condominio import Unidade
 from app.services.permissao_service import PermissaoService
+from app.models.condominio import Unidade, Bloco
 
 class PortariaOperacaoService:
+    
+    @staticmethod
+    def listar_unidades_portaria(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
+        stmt = (
+            db.select(Unidade)
+            .join(Bloco, Unidade.bloco_id == Bloco.id)
+            .where(Bloco.condominio_id == condominio_id)
+            .order_by(Bloco.nome.asc(), Unidade.numero.asc())
+        )
+        unidades = db.session.scalars(stmt).all()
+        return [
+            {
+                "id": str(u.id),
+                "numero": u.numero,
+                "bloco": u.bloco.nome if getattr(u, "bloco", None) else "",
+            }
+            for u in unidades
+        ]
 
     @staticmethod
-    def listar_ultimos_acessos(condominio_id: uuid.UUID, usuario_id: uuid.UUID, limite: int = 10):
+    def listar_ultimos_acessos(condominio_id: uuid.UUID, usuario_id: uuid.UUID, limite: int = 20):
         PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
-        stmt=(
+        stmt = (
             db.select(RegistroAcesso)
             .where(RegistroAcesso.condominio_id == condominio_id)
             .order_by(RegistroAcesso.data_entrada.desc())
@@ -20,13 +41,66 @@ class PortariaOperacaoService:
             {
                 "id": str(a.id),
                 "nome_visitante": a.nome_visitante,
+                "documento": a.documento,
                 "tipo": a.tipo,
-                "unidade_numero": a.unidade.numero if a.unidade else "N/A",
-                "data_entrada": a.data_entrada.strftime('%H:%M') if a.data_entrada else '',
-                "data_saida": a.data_saida.strftime('%H:%M') if a.data_saida else None
+                "observacao": a.observacao,
+                "unidade_id": str(a.unidade_id) if a.unidade_id else None,
+                "unidade_numero": a.unidade.numero if a.unidade else "Área Comum",
+                "bloco": getattr(a.unidade, "bloco", "") if a.unidade else "",
+                "data_entrada": a.data_entrada.strftime("%H:%M") if a.data_entrada else "",
+                "data_saida": a.data_saida.strftime("%H:%M") if a.data_saida else None,
             }
             for a in acessos
         ]
+
+    @staticmethod
+    def registrar_entrada(condominio_id: uuid.UUID, usuario_id: uuid.UUID, dados: dict):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
+
+        nome_visitante = (dados.get("nome_visitante") or "").strip()
+        if not nome_visitante:
+            raise ValueError("O nome do visitante é obrigatório.")
+
+        tipo = dados.get("tipo", "visitante")
+        if tipo not in ("visitante", "prestador", "outro"):
+            raise ValueError("Tipo de acesso inválido.")
+
+        unidade_id_raw = dados.get("unidade_id")
+        unidade_uuid = uuid.UUID(unidade_id_raw) if unidade_id_raw else None
+
+        novo_acesso = RegistroAcesso(
+            condominio_id=condominio_id,
+            unidade_id=unidade_uuid,
+            porteiro_id=usuario_id,
+            nome_visitante=nome_visitante,
+            documento=(dados.get("documento") or "").strip() or None,
+            tipo=tipo,
+            observacao=(dados.get("observacao") or "").strip() or None,
+        )
+
+        db.session.add(novo_acesso)
+        db.session.commit()
+        return {"id": str(novo_acesso.id), "mensagem": "Entrada registrada com sucesso."}
+
+    @staticmethod
+    def registrar_saida(condominio_id: uuid.UUID, usuario_id: uuid.UUID, acesso_id: uuid.UUID):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
+
+        acesso = db.session.scalar(
+            db.select(RegistroAcesso).where(
+                RegistroAcesso.id == acesso_id,
+                RegistroAcesso.condominio_id == condominio_id,
+            )
+        )
+        if not acesso:
+            raise ValueError("Registro de acesso não encontrado.")
+        if acesso.data_saida:
+            raise ValueError("Saída já registrada para este acesso.")
+
+        acesso.data_saida = datetime.now(timezone.utc)
+        db.session.commit()
+        return {"id": str(acesso.id), "mensagem": "Saída registrada com sucesso."}
+
     @staticmethod
     def listar_encomendas_pendentes(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
         PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
@@ -34,17 +108,71 @@ class PortariaOperacaoService:
             db.select(Encomenda)
             .where(
                 Encomenda.condominio_id == condominio_id,
-                Encomenda.status == 'aguardando_retirada'
+                Encomenda.status == "aguardando_retirada",
             )
             .order_by(Encomenda.data_recebimento.asc())
         )
         encomendas = db.session.scalars(stmt).all()
-        return[
+        return [
             {
                 "id": str(e.id),
-                'descricao' : e.descricao,
-                "unidade_numero": e.unidade.numero,
-                "data_recebimento": e.data_recebimento.strftime("%d/%m")
+                "descricao": e.descricao,
+                "codigo_rastreio": e.codigo_rastreio or "",
+                "unidade_id": str(e.unidade_id),
+                "unidade_numero": e.unidade.numero if e.unidade else "N/A",
+                "bloco": getattr(e.unidade, "bloco", "") if e.unidade else "",
+                "data_recebimento": e.data_recebimento.strftime("%d/%m %H:%M") if e.data_recebimento else "",
             }
             for e in encomendas
         ]
+
+    @staticmethod
+    def registrar_encomenda(condominio_id: uuid.UUID, usuario_id: uuid.UUID, dados: dict):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
+
+        descricao = (dados.get("descricao") or "").strip()
+        unidade_id_raw = dados.get("unidade_id")
+
+        if not descricao:
+            raise ValueError("A descrição da encomenda é obrigatória.")
+        if not unidade_id_raw:
+            raise ValueError("A unidade de destino é obrigatória.")
+
+        nova_encomenda = Encomenda(
+            condominio_id=condominio_id,
+            unidade_id=uuid.UUID(unidade_id_raw),
+            porteiro_id=usuario_id,
+            descricao=descricao,
+            codigo_rastreio=(dados.get("codigo_rastreio") or "").strip(),
+            status="aguardando_retirada",
+        )
+
+        db.session.add(nova_encomenda)
+        db.session.commit()
+        return {"id": str(nova_encomenda.id), "mensagem": "Encomenda registrada com sucesso."}
+
+    @staticmethod
+    def registrar_entrega_encomenda(
+        condominio_id: uuid.UUID,
+        usuario_id: uuid.UUID,
+        encomenda_id: uuid.UUID,
+        retirado_por: str | None = None,
+    ):
+        PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
+
+        encomenda = db.session.scalar(
+            db.select(Encomenda).where(
+                Encomenda.id == encomenda_id,
+                Encomenda.condominio_id == condominio_id,
+            )
+        )
+        if not encomenda:
+            raise ValueError("Encomenda não encontrada.")
+        if encomenda.status == "entregue":
+            raise ValueError("Esta encomenda já foi entregue.")
+
+        encomenda.status = "entregue"
+        encomenda.data_entrega = datetime.now(timezone.utc)
+        encomenda.retirado_por = (retirado_por or "").strip() or "Morador"
+        db.session.commit()
+        return {"id": str(encomenda.id), "mensagem": "Entrega confirmada com sucesso."}

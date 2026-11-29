@@ -52,7 +52,7 @@ def create_app(config_name="development"):
 
     app.register_blueprint(assistente_dp)
     app.register_blueprint(ocorrencia_bp)
-    app.register_blueprint(portaria_operacao_dp, url_prefix='/portaria') 
+    app.register_blueprint(portaria_operacao_dp) 
     app.register_blueprint(porteiro_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(condominio_bp, url_prefix="/condominio")
