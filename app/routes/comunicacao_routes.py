@@ -220,8 +220,8 @@ def votar_enquete():
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível registrar o voto no momento.'}), 500
 
 
 @comunicacao_bp.route('/enquetes/deletar/<uuid:enquete_id>', methods=['DELETE'])

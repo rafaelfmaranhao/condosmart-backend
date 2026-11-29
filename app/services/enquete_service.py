@@ -2,10 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.comunicacao import Enquete, OpcaoEnquete, VotosEnquetes
 from app.services.permissao_service import PermissaoService
-from app.utils.data_hora import normalizar_entrada_para_utc
+from app.utils.data_hora import agora_utc, normalizar_entrada_para_utc
 
 
 class EnqueteService:
@@ -73,11 +74,19 @@ class EnqueteService:
         novo_voto = VotosEnquetes(
             enquete_id=enquete_id,
             opcao_id=opcao_id,
-            usuario_id=usuario_id
+            usuario_id=usuario_id,
+            votado_em=agora_utc(),
         )
 
         db.session.add(novo_voto)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            raise ValueError("Você já votou nesta enquete.")
+        except Exception:
+            db.session.rollback()
+            raise
         return novo_voto
 
     @staticmethod
