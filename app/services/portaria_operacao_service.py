@@ -68,14 +68,9 @@ class PortariaOperacaoService:
                 "observacao": a.observacao,
                 "unidade_id": str(a.unidade_id) if a.unidade_id else None,
                 "unidade_numero": a.unidade.numero if a.unidade else "Área Comum",
-
-                "bloco": a.unidade.bloco.nome if (a.unidade and a.unidade.bloco) else "",
-                "data_entrada": a.data_entrada.strftime("%H:%M") if a.data_entrada else "",
-                "data_saida": a.data_saida.strftime("%H:%M") if a.data_saida else None,
                 "bloco": a.unidade.bloco.nome if a.unidade and a.unidade.bloco else "",
                 "data_entrada": para_horario_local(a.data_entrada).strftime("%H:%M") if a.data_entrada else "",
                 "data_saida": para_horario_local(a.data_saida).strftime("%H:%M") if a.data_saida else None,
-
             }
             for a in acessos
         ]
@@ -151,13 +146,8 @@ class PortariaOperacaoService:
                 "codigo_rastreio": e.codigo_rastreio or "",
                 "unidade_id": str(e.unidade_id),
                 "unidade_numero": e.unidade.numero if e.unidade else "N/A",
-
-                "bloco": e.unidade.bloco.nome if (e.unidade and e.unidade.bloco) else "",
-                "data_recebimento": e.data_recebimento.strftime("%d/%m %H:%M") if e.data_recebimento else "",
-
                 "bloco": e.unidade.bloco.nome if e.unidade and e.unidade.bloco else "",
                 "data_recebimento": para_horario_local(e.data_recebimento).strftime("%d/%m %H:%M") if e.data_recebimento else "",
-
             }
             for e in encomendas
         ]
@@ -251,12 +241,12 @@ class PortariaOperacaoService:
                 "descricao": e.descricao,
                 "codigo_rastreio": e.codigo_rastreio or None,
                 "data_recebimento": (
-                    e.data_recebimento.strftime("%d/%m/%Y %H:%M")
+                    para_horario_local(e.data_recebimento).strftime("%d/%m/%Y %H:%M")
                     if e.data_recebimento
                     else ""
                 ),
                 "data_retirada": (
-                    e.data_entrega.strftime("%d/%m/%Y %H:%M")
+                    para_horario_local(e.data_entrega).strftime("%d/%m/%Y %H:%M")
                     if e.data_entrega
                     else None
                 ),

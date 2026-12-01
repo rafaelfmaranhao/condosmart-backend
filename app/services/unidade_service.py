@@ -147,8 +147,10 @@ class UnidadeService:
     @staticmethod
     def obter_estrutura(condominio_id: uuid.UUID, usuario_id: Optional[uuid.UUID] = None):
         """Retorna blocos → unidades → moradores ativos do condomínio."""
-        if usuario_id:
-            PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
+        if usuario_id and not PermissaoService.tem_gestao(usuario_id, condominio_id):
+            raise PermissionError(
+                "Apenas a gestão do condomínio tem permissão para consultar a estrutura de unidades."
+            )
 
         stmt = (
             db.select(Bloco)

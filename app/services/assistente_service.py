@@ -12,7 +12,7 @@ from app.models.reserva import EspacoComum, Reserva
 from app.services.dashboard_service import DashboardService
 from app.services.financeiro_service import FinanceiroService
 from app.services.permissao_service import PermissaoService
-from app.utils.data_hora import agora_utc, hoje_local
+from app.utils.data_hora import agora_utc, hoje_local, para_horario_local
 
 
 def _formatar_moeda(valor: float) -> str:
@@ -40,7 +40,7 @@ class AssistenteService:
         qtd_ocorrencias_abertas = db.session.scalar(
             select(func.count(Ocorrencia.id)).where(
                 Ocorrencia.condominio_id == condominio_id,
-                Ocorrencia.status.in_(["aberta", "em_andamento"]),
+                Ocorrencia.status.in_(["aberta", "em_analise"]),
             )
         ) or 0
 
@@ -85,7 +85,7 @@ class AssistenteService:
             for r in reservas_pendentes:
                 espaco = r.espaco.nome if r.espaco else "Espaço comum"
                 unidade = r.unidade.numero if r.unidade else "N/A"
-                data_str = r.inicio.strftime("%d/%m/%Y %H:%M") if r.inicio else "Sem data"
+                data_str = para_horario_local(r.inicio).strftime("%d/%m/%Y %H:%M") if r.inicio else "Sem data"
                 linhas_res.append(f"- {espaco} | Unid. {unidade} | {data_str}")
             texto_reservas = "\n".join(linhas_res)
         else:
@@ -121,7 +121,7 @@ class AssistenteService:
         )
         if enquetes_ativas:
             texto_enquetes = "\n".join(
-                f"- {eq.pergunta} (votos: {len(eq.votos)}, encerra em {eq.encerra_em.strftime('%d/%m/%Y')})"
+                f"- {eq.pergunta} (votos: {len(eq.votos)}, encerra em {para_horario_local(eq.encerra_em).strftime('%d/%m/%Y')})"
                 for eq in enquetes_ativas
             )
         else:
@@ -164,7 +164,7 @@ class AssistenteService:
             f"- Reservas nos próximos 7 dias: {resumo_dashboard['reservas_semana']}\n"
             f"- Reservas pendentes de aprovação: {resumo_dashboard['reservas_pendentes']}\n"
             f"{texto_reservas}\n\n"
-            f"=== OCORRÊNCIAS / RECLAMAÇÕES (em aberto/andamento: {qtd_ocorrencias_abertas}) ===\n"
+            f"=== OCORRÊNCIAS / RECLAMAÇÕES (em aberto/análise: {qtd_ocorrencias_abertas}) ===\n"
             f"{texto_ocorrencias}\n\n"
             "=== COMUNICAÇÃO ===\n"
             f"Últimos avisos:\n{texto_avisos}\n"

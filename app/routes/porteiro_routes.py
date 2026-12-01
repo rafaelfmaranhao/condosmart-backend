@@ -15,6 +15,8 @@ def listar_porteiros(condominio_id):
         return jsonify(porteiros), 200
     except ValueError as e:
         return jsonify({"erro": str(e)}), 400
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
 
 @porteiro_bp.route("/<condominio_id>/porteiros", methods=["POST"])
 @jwt_required()
