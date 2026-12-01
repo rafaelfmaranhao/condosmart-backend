@@ -112,3 +112,16 @@ def entregar_encomenda(condominio_id, encomenda_id):
         return jsonify({"erro": str(e)}), 403
     except ValueError as e:
         return jsonify({"erro": str(e)}), 400
+
+@portaria_operacao_dp.route("/<condominio_id>/minhas-encomendas", methods=["GET"])
+@jwt_required()
+def listar_minhas_encomendas(condominio_id):
+    try:
+        encomendas = PortariaOperacaoService.listar_encomendas_morador(
+            uuid.UUID(condominio_id), uuid.UUID(get_jwt_identity())
+        )
+        return jsonify(encomendas), 200
+    except PermissionError as e:
+        return jsonify({"erro": str(e)}), 403
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 400

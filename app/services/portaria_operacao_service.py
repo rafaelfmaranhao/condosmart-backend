@@ -2,12 +2,13 @@ import uuid
 from datetime import datetime, timezone
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
-from app.models.condominio import Unidade
-from app.services.permissao_service import PermissaoService
 from app.models.condominio import Unidade, Bloco
+from app.models.vinculo import VinculoUnidade
+from app.services.permissao_service import PermissaoService
+
 
 class PortariaOperacaoService:
-    
+
     @staticmethod
     def listar_unidades_portaria(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
         PermissaoService.validar_operacao_portaria(usuario_id, condominio_id)
@@ -22,7 +23,7 @@ class PortariaOperacaoService:
             {
                 "id": str(u.id),
                 "numero": u.numero,
-                "bloco": u.bloco.nome if getattr(u, "bloco", None) else "",
+                "bloco": u.bloco.nome if u.bloco else "",
             }
             for u in unidades
         ]
@@ -46,7 +47,7 @@ class PortariaOperacaoService:
                 "observacao": a.observacao,
                 "unidade_id": str(a.unidade_id) if a.unidade_id else None,
                 "unidade_numero": a.unidade.numero if a.unidade else "Área Comum",
-                "bloco": getattr(a.unidade, "bloco", "") if a.unidade else "",
+                "bloco": a.unidade.bloco.nome if (a.unidade and a.unidade.bloco) else "",
                 "data_entrada": a.data_entrada.strftime("%H:%M") if a.data_entrada else "",
                 "data_saida": a.data_saida.strftime("%H:%M") if a.data_saida else None,
             }
@@ -120,7 +121,7 @@ class PortariaOperacaoService:
                 "codigo_rastreio": e.codigo_rastreio or "",
                 "unidade_id": str(e.unidade_id),
                 "unidade_numero": e.unidade.numero if e.unidade else "N/A",
-                "bloco": getattr(e.unidade, "bloco", "") if e.unidade else "",
+                "bloco": e.unidade.bloco.nome if (e.unidade and e.unidade.bloco) else "",
                 "data_recebimento": e.data_recebimento.strftime("%d/%m %H:%M") if e.data_recebimento else "",
             }
             for e in encomendas
@@ -176,3 +177,53 @@ class PortariaOperacaoService:
         encomenda.retirado_por = (retirado_por or "").strip() or "Morador"
         db.session.commit()
         return {"id": str(encomenda.id), "mensagem": "Entrega confirmada com sucesso."}
+
+    @staticmethod
+    def listar_encomendas_morador(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
+        PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
+
+        stmt_unidades = (
+            db.select(VinculoUnidade.unidade_id)
+            .join(Unidade, Unidade.id == VinculoUnidade.unidade_id)
+            .join(Bloco, Bloco.id == Unidade.bloco_id)
+            .where(
+                VinculoUnidade.usuario_id == usuario_id,
+                Bloco.condominio_id == condominio_id,
+                VinculoUnidade.ativo.is_(True),
+            )
+        )
+        unidade_ids = db.session.scalars(stmt_unidades).all()
+        if not unidade_ids:
+            return []
+
+        stmt = (
+            db.select(Encomenda)
+            .where(
+                Encomenda.condominio_id == condominio_id,
+                Encomenda.unidade_id.in_(unidade_ids),
+            )
+            .order_by(Encomenda.data_recebimento.desc())
+        )
+        encomendas = db.session.scalars(stmt).all()
+
+        return [
+            {
+                "id": str(e.id),
+                "descricao": e.descricao,
+                "codigo_rastreio": e.codigo_rastreio or None,
+                "data_recebimento": (
+                    e.data_recebimento.strftime("%d/%m/%Y %H:%M")
+                    if e.data_recebimento
+                    else ""
+                ),
+                "data_retirada": (
+                    e.data_entrega.strftime("%d/%m/%Y %H:%M")
+                    if e.data_entrega
+                    else None
+                ),
+                "status": "entregue" if e.status == "entregue" else "aguardando",
+                "porteiro_nome": e.porteiro.nome if e.porteiro else None,
+                "quem_retirou": e.retirado_por,
+            }
+            for e in encomendas
+        ]
