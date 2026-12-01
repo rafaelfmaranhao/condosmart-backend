@@ -1,11 +1,14 @@
 from sqlalchemy import UniqueConstraint
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 import uuid
 from datetime import datetime
 from sqlalchemy import String, Text, DateTime, ForeignKey, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 from app.utils.data_hora import garantir_utc, agora_utc
+
+if TYPE_CHECKING:
+    from app.models.usuario import Usuario
 
 class Aviso(db.Model):
     def __init__(self, **kwargs):
@@ -19,7 +22,12 @@ class Aviso(db.Model):
     prioridade: Mapped[str] = mapped_column(String(20), default='normal')
     condominio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('condominios.id'), nullable=False)
     usuario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('usuarios.id'), nullable=False)
+    destinatario_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey('usuarios.id'), nullable=True, index=True
+    )
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    destinatario: Mapped[Optional['Usuario']] = relationship(foreign_keys=[destinatario_id])
 
 
 class Enquete(db.Model):
@@ -78,7 +86,7 @@ class VotosEnquetes(db.Model):
     enquete_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('enquete.id'), nullable=False)
     opcao_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('opcoes_enquete.id'), nullable=False)
     votado_em: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=agora_utc, server_default=func.now()
+        DateTime(timezone=True), default=agora_utc, nullable=False
     )
     usuario_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey('usuarios.id'), nullable=False)
     enquete: Mapped['Enquete'] = relationship(back_populates='votos')
