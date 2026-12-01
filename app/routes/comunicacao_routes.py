@@ -8,6 +8,20 @@ from app.utils.data_hora import parse_iso_para_utc
 comunicacao_bp = Blueprint("comunicacao", __name__)
 
 
+def _serializar_aviso(a):
+    return {
+        "id": str(a.id),
+        "titulo": a.titulo,
+        "conteudo": a.conteudo,
+        "prioridade": a.prioridade,
+        "condominio_id": str(a.condominio_id),
+        "usuario_id": str(a.usuario_id),
+        "destinatario_id": str(a.destinatario_id) if a.destinatario_id else None,
+        "destinatario_nome": a.destinatario.nome if a.destinatario else None,
+        "criado_em": a.criado_em.isoformat() if a.criado_em else None,
+    }
+
+
 @comunicacao_bp.route("/aviso/cadastrar", methods=['POST'])
 @jwt_required()
 def cadastrar_aviso():
@@ -19,19 +33,22 @@ def cadastrar_aviso():
     conteudo = dados.get('conteudo')
     condominio_id_raw = dados.get('condominio_id')
     prioridade = dados.get('prioridade', 'normal')
+    destinatario_id_raw = dados.get('destinatario_id')
 
     if not titulo or not conteudo or not condominio_id_raw:
         return jsonify({'erro': 'Título, conteúdo e condomínio são obrigatórios.'}), 400
     try:
         condominio_id = uuid.UUID(condominio_id_raw)
-        aviso = AvisoService.criar(condominio_id, usuario_id, titulo, conteudo, prioridade)
-        return jsonify({
-            'id': str(aviso.id),
-            'titulo': aviso.titulo,
-            'conteudo': aviso.conteudo,
-            'prioridade': aviso.prioridade,
-            'criado_em': aviso.criado_em.isoformat() if aviso.criado_em else None
-        }), 201
+        destinatario_id = uuid.UUID(destinatario_id_raw) if destinatario_id_raw else None
+        aviso = AvisoService.criar(
+            condominio_id,
+            usuario_id,
+            titulo,
+            conteudo,
+            prioridade,
+            destinatario_id=destinatario_id,
+        )
+        return jsonify(_serializar_aviso(aviso)), 201
     except PermissionError as e:
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
@@ -49,22 +66,29 @@ def listar_avisos(condominio_id):
         condo_uuid = uuid.UUID(condominio_id)
 
         avisos = AvisoService.listar(condo_uuid, usuario_id=usuario_id)
-        
-        return jsonify([{
-            "id": str(a.id),
-            "titulo": a.titulo,
-            "conteudo": a.conteudo,
-            "prioridade": a.prioridade,
-            "condominio_id": str(a.condominio_id),
-            "usuario_id": str(a.usuario_id),
-            "criado_em": a.criado_em.isoformat() if a.criado_em else None
-        } for a in avisos]), 200
+        return jsonify([_serializar_aviso(a) for a in avisos]), 200
     except PermissionError as e:
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
     except Exception as e:
         return jsonify({"erro": str(e)}), 400
+
+
+@comunicacao_bp.route("/aviso/destinatarios/<condominio_id>", methods=["GET"])
+@jwt_required()
+def listar_destinatarios_aviso(condominio_id):
+    try:
+        usuario_id = uuid.UUID(get_jwt_identity())
+        condo_uuid = uuid.UUID(condominio_id)
+        destinatarios = AvisoService.listar_destinatarios(condo_uuid, usuario_id)
+        return jsonify(destinatarios), 200
+    except PermissionError as e:
+        return jsonify({'erro': str(e)}), 403
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
+    except Exception as e:
+        return jsonify({'erro': str(e)}), 400
 
 
 @comunicacao_bp.route('/aviso/deletar/<uuid:aviso_id>', methods=["DELETE"])
