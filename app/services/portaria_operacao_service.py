@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime, timezone
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
 from app.models.condominio import Unidade, Bloco
 from app.services.permissao_service import PermissaoService
+from app.utils.data_hora import agora_utc, para_horario_local
 
 class PortariaOperacaoService:
 
@@ -66,8 +66,8 @@ class PortariaOperacaoService:
                 "unidade_id": str(a.unidade_id) if a.unidade_id else None,
                 "unidade_numero": a.unidade.numero if a.unidade else "Área Comum",
                 "bloco": a.unidade.bloco.nome if a.unidade and a.unidade.bloco else "",
-                "data_entrada": a.data_entrada.strftime("%H:%M") if a.data_entrada else "",
-                "data_saida": a.data_saida.strftime("%H:%M") if a.data_saida else None,
+                "data_entrada": para_horario_local(a.data_entrada).strftime("%H:%M") if a.data_entrada else "",
+                "data_saida": para_horario_local(a.data_saida).strftime("%H:%M") if a.data_saida else None,
             }
             for a in acessos
         ]
@@ -120,7 +120,7 @@ class PortariaOperacaoService:
         if acesso.data_saida:
             raise ValueError("Saída já registrada para este acesso.")
 
-        acesso.data_saida = datetime.now(timezone.utc)
+        acesso.data_saida = agora_utc()
         db.session.commit()
         return {"id": str(acesso.id), "mensagem": "Saída registrada com sucesso."}
 
@@ -144,7 +144,7 @@ class PortariaOperacaoService:
                 "unidade_id": str(e.unidade_id),
                 "unidade_numero": e.unidade.numero if e.unidade else "N/A",
                 "bloco": e.unidade.bloco.nome if e.unidade and e.unidade.bloco else "",
-                "data_recebimento": e.data_recebimento.strftime("%d/%m %H:%M") if e.data_recebimento else "",
+                "data_recebimento": para_horario_local(e.data_recebimento).strftime("%d/%m %H:%M") if e.data_recebimento else "",
             }
             for e in encomendas
         ]
@@ -199,7 +199,7 @@ class PortariaOperacaoService:
             raise ValueError("Esta encomenda já foi entregue.")
 
         encomenda.status = "entregue"
-        encomenda.data_entrega = datetime.now(timezone.utc)
+        encomenda.data_entrega = agora_utc()
         encomenda.retirado_por = (retirado_por or "").strip() or "Morador"
         db.session.commit()
         return {"id": str(encomenda.id), "mensagem": "Entrega confirmada com sucesso."}
