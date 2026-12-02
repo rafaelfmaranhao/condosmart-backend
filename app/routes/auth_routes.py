@@ -89,7 +89,6 @@ def recuperar_senha():
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Falha ao processar recuperação de senha.")
-    # Same response for unknown accounts, throttling and mail failures.
     return jsonify({
         "mensagem": "Se o e-mail estiver cadastrado, você receberá um código de recuperação."
     }), 200

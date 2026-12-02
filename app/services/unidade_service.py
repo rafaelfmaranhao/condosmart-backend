@@ -29,7 +29,6 @@ class UnidadeService:
     def criar_bloco(usuario_id: uuid.UUID, condominio_id: uuid.UUID, nome: str) -> Bloco:
         PermissaoService.validar_sindico(usuario_id, condominio_id)
 
-        # Verifica duplicata
         stmt = db.select(Bloco).where(
             Bloco.condominio_id == condominio_id,
             Bloco.nome == nome,
@@ -47,12 +46,10 @@ class UnidadeService:
                       bloco_id: uuid.UUID, numero: str) -> Unidade:
         PermissaoService.validar_sindico(usuario_id, condominio_id)
 
-        # Verifica se o bloco pertence ao condomínio
         bloco = db.session.get(Bloco, bloco_id)
         if not bloco or bloco.condominio_id != condominio_id:
             raise ValueError("Bloco não encontrado neste condomínio.")
 
-        # Verifica duplicata de número no mesmo bloco
         stmt = db.select(Unidade).where(
             Unidade.bloco_id == bloco_id,
             Unidade.numero == numero,
@@ -71,7 +68,6 @@ class UnidadeService:
                          tipo_vinculo: str, nome: str = None) -> VinculoUnidade:
         PermissaoService.validar_sindico(usuario_id, condominio_id)
 
-        # Verifica se a unidade pertence ao condomínio
         stmt = (
             db.select(Unidade)
             .join(Bloco, Bloco.id == Unidade.bloco_id)
@@ -84,10 +80,8 @@ class UnidadeService:
         if not unidade:
             raise ValueError("Unidade não encontrada neste condomínio.")
 
-        # Busca ou cria o usuário pelo e-mail
         stmt_usuario = db.select(Usuario).where(Usuario.email == email)
         morador = db.session.scalar(stmt_usuario)
-
         if not morador:
             if not nome:
                 raise ValueError("Usuário não cadastrado. Informe o nome para criar o convite.")
@@ -129,7 +123,6 @@ class UnidadeService:
         if not vinculo:
             raise ValueError("Vínculo não encontrado.")
 
-        # Verifica se o vínculo pertence a uma unidade do condomínio
         stmt = (
             db.select(Unidade)
             .join(Bloco, Bloco.id == Unidade.bloco_id)

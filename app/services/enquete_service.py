@@ -51,19 +51,15 @@ class EnqueteService:
         if not enquete:
             raise ValueError('Enquete não encontrada.')
 
-        # 1. Garante que o usuário pertence ao condomínio da enquete
         PermissaoService.validar_acesso_condominio(usuario_id, enquete.condominio_id)
 
-        # 2. Valida expiração da enquete com suporte seguro a timezone
         if enquete.esta_encerrada:
             raise ValueError('Esta enquete já foi encerrada e não aceita mais votos.')
 
-        # 3. Valida se a opção pertence a esta enquete
         opcao = db.session.get(OpcaoEnquete, opcao_id)
         if not opcao or opcao.enquete_id != enquete_id:
             raise ValueError("Opção de voto inválida para esta enquete.")
 
-        # 4. Impede voto duplicado do mesmo usuário
         stmt_ja_votou = select(VotosEnquetes).where(
             VotosEnquetes.enquete_id == enquete_id,
             VotosEnquetes.usuario_id == usuario_id
@@ -91,13 +87,12 @@ class EnqueteService:
 
     @staticmethod
     def deletar(enquete_id: uuid.UUID, usuario_id: uuid.UUID) -> bool:
-        """Remove a enquete caso o usuário seja o criador ou síndico do condomínio."""
+        """Remove a enquete caso o usuário possua vínculo ativo de gestão no condomínio."""
         enquete = db.session.get(Enquete, enquete_id)
         if not enquete:
             return False
 
-        pode_deletar = (enquete.usuario_id == usuario_id) or PermissaoService.eh_sindico(usuario_id, enquete.condominio_id)
-        if not pode_deletar:
+        if not PermissaoService.tem_gestao(usuario_id, enquete.condominio_id):
             raise PermissionError("Você não tem permissão para excluir esta enquete.")
 
         db.session.delete(enquete)

@@ -140,14 +140,12 @@ class AvisoService:
 
     @staticmethod
     def deletar(aviso_id: uuid.UUID, usuario_id: uuid.UUID) -> bool:
-        """Exclui um aviso caso o usuário seja o autor ou síndico do condomínio."""
+        """Exclui um aviso caso o usuário possua vínculo ativo de gestão no condomínio."""
         aviso = db.session.get(Aviso, aviso_id)
         if not aviso:
             return False
 
-        # Valida se é o autor ou síndico
-        pode_excluir = (aviso.usuario_id == usuario_id) or PermissaoService.eh_sindico(usuario_id, aviso.condominio_id)
-        if not pode_excluir:
+        if not PermissaoService.tem_gestao(usuario_id, aviso.condominio_id):
             raise PermissionError("Você não tem permissão para excluir este aviso.")
 
         db.session.delete(aviso)
@@ -156,14 +154,16 @@ class AvisoService:
 
     @staticmethod
     def atualizar(aviso_id: uuid.UUID, usuario_id: uuid.UUID, titulo: str, conteudo: str, prioridade: str):
-        """Atualiza um aviso caso o usuário seja o autor ou síndico do condomínio."""
+        """Atualiza um aviso caso o usuário possua vínculo ativo de gestão no condomínio."""
         aviso = db.session.get(Aviso, aviso_id)
         if not aviso:
             raise ValueError("Aviso não encontrado.")
 
-        pode_editar = (aviso.usuario_id == usuario_id) or PermissaoService.eh_sindico(usuario_id, aviso.condominio_id)
-        if not pode_editar:
+        if not PermissaoService.tem_gestao(usuario_id, aviso.condominio_id):
             raise PermissionError("Você não tem permissão para editar este aviso.")
+
+        if not isinstance(titulo, str) or not titulo.strip() or not isinstance(conteudo, str) or not conteudo.strip():
+            raise ValueError("Título e conteúdo são obrigatórios.")
 
         aviso.titulo = titulo.strip()
         aviso.conteudo = conteudo.strip()

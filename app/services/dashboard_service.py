@@ -15,7 +15,7 @@ class DashboardService:
     @staticmethod
     def obter_resumo(condominio_id: uuid.UUID, usuario_id: uuid.UUID):
         """Retorna métricas consolidadas do condomínio para o dashboard."""
-        PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
+        PermissaoService.validar_gestao(usuario_id, condominio_id)
 
         # Dados do condomínio
         condominio = db.session.get(Condominio, condominio_id)

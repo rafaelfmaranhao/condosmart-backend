@@ -11,11 +11,7 @@ from app.models.vinculo import VinculoUnidade
 from app.models.financeiro import CategoriaFinanceira, Cobranca
 from app.services.permissao_service import PermissaoService
 from app.services.financeiro_service import FinanceiroService
-from app.utils.data_hora import (
-    agora_utc,
-    normalizar_entrada_para_utc,
-    para_horario_local,
-)
+from app.utils.data_hora import agora_utc, normalizar_entrada_para_utc, para_horario_local
 
 
 class ReservaService:

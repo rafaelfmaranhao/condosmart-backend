@@ -9,7 +9,6 @@ from app.models.vinculo import VinculoUnidade
 from app.services.permissao_service import PermissaoService
 from app.utils.data_hora import agora_utc
 
-
 CATEGORIAS_VALIDAS = {"barulho", "manutencao", "limpeza", "seguranca", "geral"}
 STATUS_VALIDOS = {"aberta", "em_analise", "resolvida", "arquivada"}
 
@@ -73,7 +72,6 @@ class OcorrenciaService:
         categoria: str = "geral",
         unidade_id: Optional[uuid.UUID] = None,
     ) -> Ocorrencia:
-        """Registra uma nova reclamação/ocorrência vinculada ao condomínio."""
         PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
 
         condominio = db.session.get(Condominio, condominio_id)

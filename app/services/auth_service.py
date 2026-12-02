@@ -59,7 +59,6 @@ class AuthService:
 
     @staticmethod
     def recuperacao_senha(email: str):
-        # Lock serializes sending and verification across application workers.
         stmt = db.select(Usuario).where(Usuario.email == email.strip()).with_for_update()
         usuario = db.session.scalar(stmt)
         if not usuario:

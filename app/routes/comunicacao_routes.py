@@ -53,8 +53,8 @@ def cadastrar_aviso():
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível publicar o aviso no momento.'}), 500
 
 
 @comunicacao_bp.route("/aviso/listar/<condominio_id>", methods=["GET"])
@@ -71,8 +71,8 @@ def listar_avisos(condominio_id):
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({"erro": str(e)}), 400
+    except Exception:
+        return jsonify({"erro": "Não foi possível carregar os avisos no momento."}), 500
 
 
 @comunicacao_bp.route("/aviso/destinatarios/<condominio_id>", methods=["GET"])
@@ -87,8 +87,8 @@ def listar_destinatarios_aviso(condominio_id):
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível carregar os destinatários no momento.'}), 500
 
 
 @comunicacao_bp.route('/aviso/deletar/<uuid:aviso_id>', methods=["DELETE"])
@@ -104,8 +104,8 @@ def deletar_aviso(aviso_id):
         return jsonify({'mensagem': 'Aviso deletado com sucesso!'}), 200
     except PermissionError as e:
         return jsonify({'erro': str(e)}), 403
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível deletar o aviso no momento.'}), 500
 
 
 @comunicacao_bp.route('/aviso/editar/<uuid:aviso_id>', methods=['PUT'])
@@ -118,6 +118,9 @@ def editar_aviso(aviso_id):
     conteudo = dados.get('conteudo')
     prioridade = dados.get('prioridade', 'normal')
 
+    if not titulo or not conteudo:
+        return jsonify({'erro': 'Título e conteúdo são obrigatórios.'}), 400
+
     try:
         aviso_atualizado = AvisoService.atualizar(aviso_id, usuario_id, titulo, conteudo, prioridade)
         return jsonify({
@@ -129,9 +132,10 @@ def editar_aviso(aviso_id):
     except PermissionError as e:
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
-        return jsonify({'erro': str(e)}), 404
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+        status_code = 404 if "não encontrado" in str(e).lower() else 400
+        return jsonify({'erro': str(e)}), status_code
+    except Exception:
+        return jsonify({'erro': 'Não foi possível editar o aviso no momento.'}), 500
 
 
 @comunicacao_bp.route("/enquetes/cadastrar", methods=['POST'])
@@ -173,8 +177,8 @@ def cadastrar_enquete():
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível criar a enquete no momento.'}), 500
 
 
 @comunicacao_bp.route('/enquetes/listar/<condominio_id>', methods=['GET'])
@@ -215,8 +219,8 @@ def listar_enquetes(condominio_id):
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível carregar as enquetes no momento.'}), 500
 
 
 @comunicacao_bp.route('/enquetes/votar', methods=['POST'])
@@ -263,5 +267,5 @@ def deletar_enquete(enquete_id):
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 404
-    except Exception as e:
-        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        return jsonify({'erro': 'Não foi possível deletar a enquete no momento.'}), 500

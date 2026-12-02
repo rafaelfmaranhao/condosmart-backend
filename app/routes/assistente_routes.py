@@ -29,5 +29,5 @@ def conversar_assistente(condominio_id:str):
         return jsonify({'erro': str(e)}), 403
     except ValueError as e:
         return jsonify({'erro': str(e)}), 400
-    except Exception as e:
-        return jsonify({"erro": f"Erro ao consultar assistente: {str(e)}"}), 500
+    except Exception:
+        return jsonify({"erro": "Não foi possível consultar o assistente no momento. Tente novamente."}), 500

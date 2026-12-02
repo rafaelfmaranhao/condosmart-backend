@@ -64,7 +64,8 @@ def obter_resumo(condominio_id):
     except PermissionError as e:
         return jsonify({"erro": str(e)}), 403
     except ValueError as e:
-        return jsonify({"erro": str(e)}), 404
+        status_code = 404 if "não encontrad" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
 
 
 @financeiro_bp.route("/<condominio_id>/despesas", methods=["GET"])
@@ -181,7 +182,8 @@ def pagar_despesa(despesa_id):
     except PermissionError as e:
         return jsonify({"erro": str(e)}), 403
     except ValueError as e:
-        return jsonify({"erro": str(e)}), 404
+        status_code = 404 if "não encontrad" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
 
 
 @financeiro_bp.route("/<condominio_id>/cobrancas", methods=["GET"])
@@ -345,7 +347,8 @@ def pagar_cobranca(cobranca_id):
     except PermissionError as e:
         return jsonify({"erro": str(e)}), 403
     except ValueError as e:
-        return jsonify({"erro": str(e)}), 404
+        status_code = 404 if "não encontrad" in str(e).lower() else 400
+        return jsonify({"erro": str(e)}), status_code
 
 
 @financeiro_bp.route("/receitas", methods=["POST"])

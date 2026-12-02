@@ -36,6 +36,10 @@ class FinanceiroService:
         PermissaoService.validar_sindico(usuario_id, condominio_id)
 
     @staticmethod
+    def _validar_gestao(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
+        PermissaoService.validar_gestao(usuario_id, condominio_id)
+
+    @staticmethod
     def _validar_acesso_condominio(usuario_id: uuid.UUID, condominio_id: uuid.UUID):
         PermissaoService.validar_acesso_condominio(usuario_id, condominio_id)
 
@@ -154,6 +158,7 @@ class FinanceiroService:
             .join(Bloco, Bloco.id == Unidade.bloco_id)
             .where(
                 Bloco.condominio_id == condominio_id,
+                Cobranca.status != "cancelado",
                 extract("month", Cobranca.data_vencimento) == mes_atual,
                 extract("year", Cobranca.data_vencimento) == ano_atual
             )
@@ -244,6 +249,8 @@ class FinanceiroService:
         categoria = db.session.get(CategoriaFinanceira, categoria_id)
         if not categoria:
             raise ValueError("Categoria financeira não encontrada.")
+        if categoria.tipo != "despesa":
+            raise ValueError("A categoria selecionada não é do tipo despesa.")
 
         if valor <= 0:
             raise ValueError("O valor da despesa deve ser maior que zero.")
@@ -351,16 +358,20 @@ class FinanceiroService:
         categoria = db.session.get(CategoriaFinanceira, categoria_id)
         if not categoria:
             raise ValueError("Categoria financeira não encontrada.")
+        if categoria.tipo != "receita":
+            raise ValueError("A categoria selecionada não é do tipo receita.")
 
         if valor <= 0:
             raise ValueError("O valor da cobrança deve ser maior que zero.")
+
+        status_inicial = "atrasado" if data_vencimento < hoje_local() else "pendente"
 
         cobranca = Cobranca(
             unidade_id=unidade_id,
             categoria_id=categoria_id,
             valor=valor,
             data_vencimento=data_vencimento,
-            status="pendente"
+            status=status_inicial
         )
         db.session.add(cobranca)
         db.session.commit()
@@ -386,6 +397,8 @@ class FinanceiroService:
         categoria = db.session.get(CategoriaFinanceira, categoria_id)
         if not categoria:
             raise ValueError("Categoria financeira não encontrada.")
+        if categoria.tipo != "receita":
+            raise ValueError("A categoria selecionada não é do tipo receita.")
 
         if valor <= 0:
             raise ValueError("O valor da cobrança deve ser maior que zero.")
@@ -461,6 +474,11 @@ class FinanceiroService:
         if usuario_id:
             FinanceiroService._validar_sindico(usuario_id, cobranca.unidade.bloco.condominio_id)
 
+        if cobranca.status == "cancelado":
+            raise ValueError("Não é possível registrar pagamento de uma cobrança cancelada.")
+        if cobranca.status == "pago":
+            raise ValueError("Esta cobrança já foi paga.")
+
         cobranca.status = "pago"
         cobranca.data_pagamento = data_pagamento or hoje_local()
         db.session.commit()
@@ -485,6 +503,8 @@ class FinanceiroService:
             categoria = db.session.get(CategoriaFinanceira, categoria_id)
             if not categoria:
                 raise ValueError("Categoria financeira não encontrada.")
+            if categoria.tipo != "receita":
+                raise ValueError("A categoria selecionada não é do tipo receita.")
 
         if valor <= 0:
             raise ValueError("O valor deve ser maior que zero.")
@@ -508,7 +528,7 @@ class FinanceiroService:
         usuario_id: Optional[uuid.UUID] = None
     ) -> List[Receita]:
         if usuario_id:
-            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+            FinanceiroService._validar_gestao(usuario_id, condominio_id)
         stmt = db.select(Receita).where(Receita.condominio_id == condominio_id)
         if mes is not None:
             stmt = stmt.where(extract("month", Receita.data_recebimento) == mes)
@@ -534,7 +554,7 @@ class FinanceiroService:
         agrupada pela data completa (AAAA-MM-DD), com filtro de período opcional.
         """
         if usuario_id:
-            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+            FinanceiroService._validar_gestao(usuario_id, condominio_id)
 
         condominio = db.session.get(Condominio, condominio_id)
         if not condominio:
@@ -697,7 +717,7 @@ class FinanceiroService:
         com filtro opcional por data completa (data_inicio e data_fim).
         """
         if usuario_id:
-            FinanceiroService._validar_acesso_condominio(usuario_id, condominio_id)
+            FinanceiroService._validar_gestao(usuario_id, condominio_id)
 
         condominio = db.session.get(Condominio, condominio_id)
         if not condominio:
