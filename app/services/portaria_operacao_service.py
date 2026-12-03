@@ -1,3 +1,4 @@
+import re
 import uuid
 from app.extensions import db
 from app.models.portaria import RegistroAcesso, Encomenda
@@ -9,6 +10,16 @@ from app.utils.data_hora import agora_utc, para_horario_local
 
 
 class PortariaOperacaoService:
+
+    @staticmethod
+    def _validar_e_formatar_cpf(documento_raw: str | None) -> str:
+        digitos = re.sub(r"\D", "", str(documento_raw or ""))
+        if not digitos:
+            raise ValueError("O CPF do visitante é obrigatório.")
+        if len(digitos) != 11:
+            raise ValueError("Informe um CPF com 11 dígitos.")
+
+        return f"{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}"
 
     @staticmethod
     def _validar_unidade_no_condominio(condominio_id: uuid.UUID, unidade_id_raw: str) -> uuid.UUID:
@@ -83,6 +94,8 @@ class PortariaOperacaoService:
         if not nome_visitante:
             raise ValueError("O nome do visitante é obrigatório.")
 
+        cpf_formatado = PortariaOperacaoService._validar_e_formatar_cpf(dados.get("documento"))
+
         tipo = dados.get("tipo", "visitante")
         if tipo not in ("visitante", "prestador", "outro"):
             raise ValueError("Tipo de acesso inválido.")
@@ -99,7 +112,7 @@ class PortariaOperacaoService:
             unidade_id=unidade_uuid,
             porteiro_id=usuario_id,
             nome_visitante=nome_visitante,
-            documento=(dados.get("documento") or "").strip() or None,
+            documento=cpf_formatado,
             tipo=tipo,
             observacao=(dados.get("observacao") or "").strip() or None,
         )
